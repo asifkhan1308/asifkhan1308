@@ -41,6 +41,12 @@ jobs:
         uses: actions/configure-pages@v5
       - name: Build the web editor
         working-directory: kaatchat
+        env:
+          # Studio Cloud (V2): the project's URL and publishable key. Both are public
+          # by design (row-level security protects the data); repository variables
+          # SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY override these defaults.
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://mvkllfrxernxiznvoyvy.supabase.co' }}
+          VITE_SUPABASE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_dfVbbZ0Afg4h8oQkeVeRPg_slY4nNyE' }}
         run: |
           npm ci --ignore-scripts
           npm run build

@@ -22,12 +22,16 @@
     "@huggingface/transformers": "^4.3.0",
     "@jitsi/rnnoise-wasm": "^0.2.1",
     "@mediabunny/aac-encoder": "^1.60.0",
+    "@supabase/supabase-js": "2.118.0",
+    "gifenc": "1.0.3",
     "mediabunny": "^1.60.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "zod": "^3.25.76"
+    "zod": "^3.25.76",
+    "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.5.8",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.56",
     "@types/react": "^19.3.0",
