@@ -24,7 +24,9 @@ defaults:
 jobs:
   web:
     name: Web — lint, typecheck, unit, build, E2E
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, where this Playwright version can't
+    # install Chromium ("does not support chromium on ubuntu26.04-x64").
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -58,7 +60,9 @@ jobs:
   desktop:
     name: Desktop — policy tests and Electron smoke test
     needs: web
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, where this Playwright version can't
+    # install Chromium ("does not support chromium on ubuntu26.04-x64").
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -87,7 +91,9 @@ jobs:
 
   live-ai:
     name: Live AI providers (runs only with key secrets)
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, where this Playwright version can't
+    # install Chromium ("does not support chromium on ubuntu26.04-x64").
+    runs-on: ubuntu-24.04
     # Real requests to real accounts. Add OPENAI_API_KEY, GEMINI_API_KEY and/or
     # ANTHROPIC_API_KEY as repository secrets to turn each provider on. Never on
     # pull requests from forks (secrets are not available there anyway).
