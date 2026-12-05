@@ -9,6 +9,8 @@ interface CanvasProps {
 }
 
 export default function Canvas({ template, project }: CanvasProps) {
+  // Preview loops over the same length the export renders (the Duration slider).
+  const loopDur = Math.max(0.1, project.animation.duration || template.duration);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const currentTime = useEditorStore((s) => s.currentTime);
@@ -42,8 +44,8 @@ export default function Canvas({ template, project }: CanvasProps) {
         startTimeRef.current += elapsed;
       }
 
-      const progress = (startTimeRef.current % (template.duration * 1000)) / (template.duration * 1000);
-      const time = progress * template.duration;
+      const progress = (startTimeRef.current % (loopDur * 1000)) / (loopDur * 1000);
+      const time = progress * loopDur;
       setCurrentTime(time);
 
       const ctx = canvas.getContext('2d');
@@ -65,7 +67,7 @@ export default function Canvas({ template, project }: CanvasProps) {
     return () => {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
-  }, [isPlaying, template, project.parameters, project.textLayers, project.background, project.aspectRatio, media]);
+  }, [isPlaying, template, project.parameters, project.textLayers, project.background, project.aspectRatio, media, loopDur]);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -73,18 +75,18 @@ export default function Canvas({ template, project }: CanvasProps) {
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const progress = x / rect.width;
-    startTimeRef.current = progress * template.duration * 1000;
-    setCurrentTime(progress * template.duration);
+    startTimeRef.current = progress * loopDur * 1000;
+    setCurrentTime(progress * loopDur);
   };
 
   const handleScrubberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const progress = parseFloat(e.target.value);
-    startTimeRef.current = progress * template.duration * 1000;
-    setCurrentTime(progress * template.duration);
+    startTimeRef.current = progress * loopDur * 1000;
+    setCurrentTime(progress * loopDur);
     setIsPlaying(false);
   };
 
-  const progress = currentTime / template.duration;
+  const progress = currentTime / loopDur;
 
   return (
     <div className="canvas-section">
@@ -92,7 +94,7 @@ export default function Canvas({ template, project }: CanvasProps) {
         <canvas ref={canvasRef} onClick={handleCanvasClick} width={1280} height={720} className="canvas" />
         <div className="canvas-overlay">
           <div className="time-display">
-            {currentTime.toFixed(2)}s / {template.duration.toFixed(2)}s
+            {currentTime.toFixed(2)}s / {loopDur.toFixed(2)}s
           </div>
         </div>
       </div>

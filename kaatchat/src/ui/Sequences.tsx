@@ -14,7 +14,9 @@ export function SequenceTabs({ session }: { session: EditorSession }) {
   const [editing, setEditing] = useState<string | null>(null);
 
   return (
-    <div className="seqbar" role="tablist" aria-label="Sequences">
+    <div className="seqbar">
+      {/* Only tabs belong in the tablist (WAI-ARIA); New / Duplicate sit beside it. */}
+      <div role="tablist" aria-label="Sequences" style={{ display: 'contents' }}>
       {seqs.map((s) => (
         <div key={s.id} className="seqtab" aria-selected={s.id === activeId} role="tab">
           {editing === s.id ? (
@@ -63,6 +65,7 @@ export function SequenceTabs({ session }: { session: EditorSession }) {
           )}
         </div>
       ))}
+      </div>
       <button
         className="btn ghost sm"
         title="New empty sequence"

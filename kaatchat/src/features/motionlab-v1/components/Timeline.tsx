@@ -212,6 +212,9 @@ export default function V1Timeline() {
       <div
         className="v1-tl-grid"
         ref={gridRef}
+        tabIndex={0}
+        role="region"
+        aria-label="Timeline"
         style={{ gridTemplateColumns: `${HEAD_W}px calc((100% - ${HEAD_W}px) * ${zoom})` }}
       >
         <div className="v1-tl-layers-header">Layers</div>

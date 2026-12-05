@@ -45,6 +45,7 @@ export default function V1TopBar({ onExport, onShare, onKeys, onCloud }: Props) 
         <div className="logo">MOTIONLAB</div>
         <input
           className="project-name-input"
+          aria-label="Project name"
           value={projectName}
           onChange={(e) => renameProject(e.target.value)}
           spellCheck={false}
@@ -55,6 +56,7 @@ export default function V1TopBar({ onExport, onShare, onKeys, onCloud }: Props) 
       <div className="v1-topbar-center">
         <select
           className="select-small"
+          aria-label="Canvas size"
           value={`${comp.width}×${comp.height}`}
           onChange={(e) => {
             const p = PRESETS.find((x) => `${x.w}×${x.h}` === e.target.value);
@@ -69,6 +71,7 @@ export default function V1TopBar({ onExport, onShare, onKeys, onCloud }: Props) 
         </select>
         <select
           className="select-small"
+          aria-label="Frame rate"
           value={comp.fps}
           onChange={(e) => setFps(Number(e.target.value) as 24 | 25 | 30 | 60)}
         >
