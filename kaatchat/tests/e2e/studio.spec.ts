@@ -378,7 +378,12 @@ test('Studio V1.5: share a review link, comment as a reviewer, pin feedback to t
   await expect(rev.locator('.v1-review-title')).toHaveText('Untitled Project');
   const frame = () => rev.evaluate(() => {
     const c = document.querySelector('.v1-review-canvas') as HTMLCanvasElement;
-    return [...c.getContext('2d')!.getImageData(c.width >> 1, (c.height >> 1) - 10, 1, 1).data];
+    // A band across the middle, not one pixel: a single pixel can fall between
+    // the title's letters depending on the font's exact shapes.
+    const d = c.getContext('2d')!.getImageData(0, (c.height >> 1) - 60, c.width, 120).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+    return sum;
   });
   const scrub = rev.locator('.v1-review-scrub input');
   const seekTo = (t: number) => scrub.evaluate((el, v) => {
