@@ -39,6 +39,9 @@ jobs:
           cache-dependency-path: kaatchat/package-lock.json
       - id: pages
         uses: actions/configure-pages@v5
+        with:
+          # Switch Pages on (source: GitHub Actions) if the repository doesn't have it yet.
+          enablement: true
       - name: Build the web editor
         working-directory: kaatchat
         env:
