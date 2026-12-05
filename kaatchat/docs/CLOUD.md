@@ -17,6 +17,12 @@ everything in this browser; two tabs can sign in as two people to try sharing.
 The app is published at `https://asifkhan1308.github.io/asifkhan1308/app/` (GitHub Pages).
 Use your own address below if it differs.
 
+**Status (5 Dec 2026):** steps 1, 2 and 5 are done. The project `kaatchat`
+(`https://mvkllfrxernxiznvoyvy.supabase.co`, Mumbai, free plan) exists, both migrations are
+applied (Supabase's security advisor reports no issues), and the Pages build connects to it.
+**Left: step 3** (allow the app's address; without it, sign-in links point at the wrong page)
+and, optionally, step 4 (Google).
+
 1. **Create the project.** Sign in at [supabase.com](https://supabase.com) → *New project*
    (Free plan). Name it `kaatchat`, region **South Asia (Mumbai)**, any database password.
 2. **Create the tables.** Supabase → *SQL Editor* → *New query* → paste the whole of
