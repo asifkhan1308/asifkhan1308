@@ -2,11 +2,13 @@
 // row-level security rules as different signed-in people. Supabase's auth
 // schema is stubbed the way Supabase defines it: auth.uid() / auth.jwt()
 // read the request's JWT claims; signed-in requests run as `authenticated`.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 
-const SQL = readFileSync(new URL('../../supabase/migrations/20261023000000_studio_cloud.sql', import.meta.url), 'utf8');
+// Every migration, in order (as Supabase applies them).
+const DIR = new URL('../../supabase/migrations/', import.meta.url);
+const SQL = readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort().map((f) => readFileSync(new URL(f, DIR), 'utf8')).join('\n');
 const ANN = '00000000-0000-0000-0000-00000000000a';
 const BOB = '00000000-0000-0000-0000-00000000000b';
 const EVE = '00000000-0000-0000-0000-00000000000e';
@@ -88,6 +90,12 @@ describe('Studio Cloud database rules (real migration, real Postgres)', () => {
     await expect(as(ann, `insert into public.studio_members (project_id, email) values ($1, 'Mixed@Case.com')`, [pid])).rejects.toThrow(/check constraint/);
     expect(await as(ann, `delete from public.studio_projects where id = $1 returning id`, [pid])).toHaveLength(1);
     expect(await as(ann, `select * from public.studio_members`)).toEqual([]);               // cascade
+  });
+
+  it('policy helpers are not API endpoints: not in public, not callable signed out', async () => {
+    const fns = (await db.query<{ proname: string }>(`select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and proname like 'studio_%' and prosecdef`)).rows;
+    expect(fns).toEqual([]);
+    await expect(as(null, `select studio_private.role('${'00000000-0000-0000-0000-000000000000'}')`)).rejects.toThrow(/permission denied/);
   });
 
   it('projects over 2 MB are refused by the database', async () => {
