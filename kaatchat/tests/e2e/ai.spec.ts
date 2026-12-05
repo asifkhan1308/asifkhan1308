@@ -229,3 +229,14 @@ test('Connect AI: a pasted Gemini key is recognised, tested, saved and switched 
   await expect(page.getByRole('alert')).toContainText('That key didn’t work');
   expect(await page.evaluate(() => localStorage.getItem('kaatchat.key.gemini'))).toBeNull();
 });
+
+test('Connect AI: a rejected replacement keeps the key that was already saved', async ({ page }) => {
+  await page.route('https://generativelanguage.googleapis.com/**', (route) => json(route, 400, { error: { message: 'API key not valid.' } }));
+  await page.goto('/#/settings');
+  await page.evaluate(() => localStorage.setItem('kaatchat.key.gemini', 'AIzaSyGOODKEY0123456789abcdefghijk'));
+  await page.reload();
+  await page.locator('.connect-ai').getByLabel('API key').fill('AIzaSyTYPOKEY0123456789abcdefghijk');
+  await page.locator('.connect-ai').getByRole('button', { name: 'Connect' }).click();
+  await expect(page.getByRole('alert')).toContainText('That key didn’t work');
+  expect(await page.evaluate(() => localStorage.getItem('kaatchat.key.gemini'))).toBe('AIzaSyGOODKEY0123456789abcdefghijk');
+});

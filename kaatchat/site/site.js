@@ -1,8 +1,8 @@
 // Show only buttons that lead somewhere real.
 (function () {
   var cfg = window.KAATCHAT_SITE || {};
-  // An absolute https:// address, or the editor served beside the site (./app/).
-  var app = typeof cfg.appUrl === 'string' && /^(https:\/\/|\.?\/app\/$)/.test(cfg.appUrl) ? cfg.appUrl : '';
+  // An absolute https:// address, or the editor served beside the site (./editor/).
+  var app = typeof cfg.appUrl === 'string' && /^(https:\/\/|\.?\/editor\/$)/.test(cfg.appUrl) ? cfg.appUrl : '';
   document.querySelectorAll('.app-link').forEach(function (a) {
     if (!app) return;
     a.href = app;
