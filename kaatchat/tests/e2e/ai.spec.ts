@@ -199,3 +199,33 @@ test('Local AI: finds LM Studio on this computer, plans with it, sends nothing t
   expect(chats[0]).toContain('Money matters when you start a company.');
   expect(internet).toEqual([]);
 });
+
+test('Connect AI: a pasted Gemini key is recognised, tested, saved and switched on in one step', async ({ page }) => {
+  let sentKey = '';
+  await page.route('https://generativelanguage.googleapis.com/**', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    sentKey = route.request().headers()['x-goog-api-key'] ?? new URL(route.request().url()).searchParams.get('key') ?? '';
+    return json(route, 200, { models: [{ name: 'models/gemini-2.5-flash' }] });
+  });
+  await page.goto('/#/settings');
+  const box = page.locator('.connect-ai');
+  await expect(box.getByRole('link', { name: /Get my Google Gemini key/ })).toHaveAttribute('href', 'https://aistudio.google.com/apikey');
+  // Choosing OpenAI first doesn't matter: the key's prefix says it is a Gemini key.
+  await box.getByRole('radio', { name: 'OpenAI' }).click();
+  await expect(box.getByRole('link', { name: /Get my OpenAI key/ })).toHaveAttribute('href', 'https://platform.openai.com/api-keys');
+  await box.getByLabel('API key').fill('AIzaSyTESTKEY0123456789abcdefghij');
+  await box.getByRole('button', { name: 'Connect' }).click();
+  await expect(page.getByText('Google Gemini connected — Ask now understands plain language.')).toBeVisible();
+  expect(sentKey).toBe('AIzaSyTESTKEY0123456789abcdefghij');
+  await expect(page.locator('.provider', { has: page.getByRole('heading', { name: 'Google Gemini' }) }).getByRole('button', { name: 'In use' })).toBeVisible();
+
+  // A key the provider rejects is not kept, and the message says why.
+  await page.evaluate(() => localStorage.clear());
+  await page.unroute('https://generativelanguage.googleapis.com/**');
+  await page.route('https://generativelanguage.googleapis.com/**', (route) => json(route, 400, { error: { message: 'API key not valid.' } }));
+  await page.reload();
+  await page.locator('.connect-ai').getByLabel('API key').fill('AIzaSyBADKEY0123456789abcdefghijkl');
+  await page.locator('.connect-ai').getByRole('button', { name: 'Connect' }).click();
+  await expect(page.getByRole('alert')).toContainText('That key didn’t work');
+  expect(await page.evaluate(() => localStorage.getItem('kaatchat.key.gemini'))).toBeNull();
+});

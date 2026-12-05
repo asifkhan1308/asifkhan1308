@@ -146,3 +146,4 @@ button.btn { font-family: inherit; cursor: pointer; }
   .top .support-open { width: 34px; padding: 0; }
 }
 .support:focus, .support:focus-visible { outline: none; }
+.app-link { white-space: nowrap; }

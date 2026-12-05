@@ -3,6 +3,7 @@ import { Brand, Icon, toast } from './bits';
 import { useAISettings, setAISettings } from '../app/aiState';
 import { PROVIDERS, createProvider, detectLocalServers, type FoundServer } from '../ai/providers';
 import { keyStore } from '../ai/keys';
+import { ConnectAI } from './ConnectAI';
 import type { LocalApi, ProviderId, ProviderSettings } from '../ai/types';
 import { AIError } from '../ai/types';
 import { usePrefs, setPrefs } from '../app/prefs';
@@ -50,6 +51,7 @@ export function Settings() {
                 : 'This system has no OS credential store available, so the desktop app will not save keys. Install a keyring (e.g. GNOME Keyring) to store keys.'
               : 'Web version: keys are stored in this browser for this site only. Anyone with access to this browser profile — or code running on this page — could read them. Use a key with a spending limit, or choose “this session only”.'}
           </p>
+          {ai.active === 'builtin' && <ConnectAI />}
           <div className="grid2">
             {ORDER.map((id) => (
               <ProviderCard key={id} id={id} active={ai.active === id} />

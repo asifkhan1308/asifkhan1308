@@ -398,3 +398,13 @@ label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; 
 
 .found-servers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .found-servers li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* One-minute AI setup (ConnectAI) */
+.connect-ai { padding: 14px; display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.connect-ai h3 { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.connect-ai-pick { flex-wrap: wrap; gap: 6px; }
+.connect-ai-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 10px; }
+.connect-ai-steps li { line-height: 1.6; }
+.connect-ai-steps form { flex-wrap: wrap; gap: 6px; }
+.connect-ai-open { width: 100%; justify-content: center; margin: 8px 0; }
+.note.ok { border-color: var(--line-strong, var(--line)); color: var(--text); }
