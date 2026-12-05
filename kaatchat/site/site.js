@@ -1,7 +1,8 @@
 // Show only buttons that lead somewhere real.
 (function () {
   var cfg = window.KAATCHAT_SITE || {};
-  var app = typeof cfg.appUrl === 'string' && /^https:\/\//.test(cfg.appUrl) ? cfg.appUrl : '';
+  // An absolute https:// address, or the editor served beside the site (./app/).
+  var app = typeof cfg.appUrl === 'string' && /^(https:\/\/|\.?\/app\/$)/.test(cfg.appUrl) ? cfg.appUrl : '';
   document.querySelectorAll('.app-link').forEach(function (a) {
     if (!app) return;
     a.href = app;
@@ -16,7 +17,7 @@
       return r.ok ? r.json() : null;
     })
     .then(function (rel) {
-      showMac(rel && rel.mac);
+      showMac(rel && (rel.mac || flatMac(rel)));
       if (!rel || typeof rel.windowsUrl !== 'string' || !/^https:\/\//.test(rel.windowsUrl) || !/^[a-f0-9]{64}$/i.test(rel.sha256 || '')) return;
       document.getElementById('win-link').href = rel.windowsUrl;
       document.getElementById('win-meta').textContent = 'Version ' + rel.version + (rel.size ? ' · ' + (rel.size / 1048576).toFixed(0) + ' MB' : '');
@@ -31,6 +32,17 @@
       });
     })
     .catch(function () {});
+
+  // release.json written by the release workflow keeps the Mac builds in flat fields.
+  function flatMac(rel) {
+    if (!rel.macOSArm64Url || !rel.macOSX64Url) return null;
+    return {
+      version: rel.version,
+      signed: !!rel.macSigned,
+      arm64: { url: rel.macOSArm64Url, sha256: rel.macOSArm64Sha256, size: rel.macOSArm64Size },
+      x64: { url: rel.macOSX64Url, sha256: rel.macOSX64Sha256, size: rel.macOSX64Size },
+    };
+  }
 
   function showMac(mac) {
     var ok = function (b) {

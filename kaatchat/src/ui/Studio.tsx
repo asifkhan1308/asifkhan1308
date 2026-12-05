@@ -12,6 +12,7 @@ import { t, type StringKey } from '../i18n';
 import { Inspector } from './Inspector';
 import { Repurpose } from './Repurpose';
 import { BrandPanel } from './Brand';
+import { ConnectAI } from './ConnectAI';
 
 export type StudioTab = 'ask' | 'find' | 'clips' | 'brand' | 'clip' | 'history';
 
@@ -232,6 +233,7 @@ function Ask({ session, ask, time }: Props) {
           Change
         </a>
       </div>
+      {ai.active === 'builtin' && <ConnectAI compact />}
       {info.network === 'internet' && !online && <p className="note warn">{t('common.requiresInternet')} — switch to Built-in or Local AI in Settings to keep working offline.</p>}
       <form
         className="col"
