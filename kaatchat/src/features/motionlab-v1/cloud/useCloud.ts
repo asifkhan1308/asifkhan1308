@@ -166,9 +166,14 @@ export const useCloud = create<CloudState>((set, get) => {
       if (!ok) return false;
       const next = { cloudId: ok.cloudId, updatedAt: ok.updatedAt, role: ok.role };
       writeLink(project.id, next);
+      const now = useV1.getState().project;
+      // Another project was opened while this one uploaded: the link above
+      // belongs to the project that was saved, not to the one now open.
+      if (now.id !== project.id) return true;
       set({ link: next, conflict: null, remote: null });
-      // The cloud copy is now the saved version; keep a local copy too.
-      await useV1.getState().saveToStorage().catch(() => undefined);
+      // The cloud copy is now the saved version; keep a local copy too —
+      // unless edits arrived during the upload (those aren't in the cloud yet).
+      if (now === project) await useV1.getState().saveToStorage().catch(() => undefined);
       watchCurrent();
       return true;
     },

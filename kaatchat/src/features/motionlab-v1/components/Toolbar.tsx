@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useV1 } from '../store';
 import { t as tr, useLang } from '../../../i18n';
 import { importFile } from '../../../engine/media';
+import { putMedia } from '../../../engine/persist';
 import type { Asset } from '../types';
 
 export default function V1Toolbar() {
@@ -12,6 +13,7 @@ export default function V1Toolbar() {
   const addPoly = useV1((s) => s.addPolygon);
   const addNull = useV1((s) => s.addNull);
   const addAsset = useV1((s) => s.addAsset);
+  const relinkAsset = useV1((s) => s.relinkAsset);
   const addMediaLayer = useV1((s) => s.addMediaLayer);
   const addImageLayer = useV1((s) => s.addImageLayer);
   const activeTool = useV1((s) => s.activeTool);
@@ -29,6 +31,15 @@ export default function V1Toolbar() {
   const importMedia = async (file: File) => {
     setNotice({ text: `Importing ${file.name}…`, err: false });
     try {
+      // A clip whose file isn't on this device yet (a shared cloud project):
+      // adding the same file reconnects it instead of adding a second copy.
+      const missing = useV1.getState().project.assets.find((a) => !a.url && a.name === file.name);
+      if (missing) {
+        await putMedia(missing.id, file).catch(() => undefined); // keeps it after reload when it fits
+        relinkAsset(missing.id, URL.createObjectURL(file));
+        setNotice(null);
+        return;
+      }
       // Engine import: probes real duration/dimensions and persists the bytes
       // in the shared media store, so the clip survives reload (rehydrateMedia).
       const m = await importFile(file);

@@ -123,6 +123,8 @@ interface MotionLabV1State extends UIState {
 
   /* Assets */
   addAsset: (a: Asset) => void;
+  /** Give an unlinked asset (e.g. from a cloud project) its file on this device. */
+  relinkAsset: (id: string, url: string) => void;
 
   /* Selection + playhead + playback */
   selectLayer: (id: string | null) => void;
@@ -660,6 +662,11 @@ export const useV1 = create<MotionLabV1State>((set, get) => ({
 
   addAsset: (a) =>
     set((s) => ({ project: touch({ ...s.project, assets: [...s.project.assets, a] }) })),
+
+  relinkAsset: (id, url) =>
+    set((s) => ({
+      project: { ...s.project, assets: s.project.assets.map((a) => (a.id === id ? { ...a, url } : a)) },
+    })),
 
   enableEffects: (layerId) =>
     set((s) => ({

@@ -5,6 +5,7 @@ import {
   downloadProject,
   importProjectFromText,
   listProjects,
+  rehydrateMedia,
   type ProjectSummary,
 } from '../engine/persist';
 
@@ -80,7 +81,8 @@ export default function ProjectMenu() {
     try {
       const text = await f.text();
       const parsed = importProjectFromText(text);
-      replaceProject(parsed);
+      // Media already on this device reconnects, as when opening a saved project.
+      replaceProject(await rehydrateMedia(parsed));
       setOpen(false);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
