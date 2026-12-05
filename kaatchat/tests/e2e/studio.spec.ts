@@ -1334,3 +1334,23 @@ test('Studio: Hindi titles render with the bundled Devanagari font, also through
     await expect.poll(async () => (await frame()).h, { message: mode }).toBe(plain.h);
   }
 });
+
+test('Studio: shortcut descriptions, the Cloud dialog and the audio note in Hindi and Hinglish', async ({ page }) => {
+  await page.addInitScript(() => { if (!localStorage.getItem('kaatchat.lang')) localStorage.setItem('kaatchat.lang', 'hi'); });
+  await page.goto('/#/studio');
+  await expect(page.locator('.v1-tool', { hasText: 'आयत' })).toBeVisible();
+  await page.keyboard.press('?');
+  await expect(page.locator('.v1-keys-row', { hasText: 'Space' })).toContainText('चलाएँ / रोकें');
+  await expect(page.locator('.v1-keys-row', { hasText: 'खींचें' }).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Cloud|^क्लाउड/ }).click();
+  const dlg = page.getByRole('dialog', { name: 'Cloud' });
+  await expect(dlg.locator('h2')).toHaveText('क्लाउड');
+  await expect(dlg).toContainText('Studio Cloud जोड़ें');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => localStorage.setItem('kaatchat.lang', 'hinglish'));
+  await page.reload();
+  await expect(page.locator('.v1-ai-generate')).toHaveText('Banao ▸');
+  await page.keyboard.press('?');
+  await expect(page.locator('.v1-keys-row', { hasText: 'Space' })).toContainText('Play / pause karo');
+});

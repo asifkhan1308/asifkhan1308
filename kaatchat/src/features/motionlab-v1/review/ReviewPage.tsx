@@ -3,6 +3,8 @@ import { composeFrame, ensureTextFonts, textsOf } from '../engine/compose';
 import { appLink, decodeProject, encodeFeedback, usesMedia } from '../engine/share';
 import type { Project, ReviewComment } from '../types';
 import '../MotionLabV1.css';
+import { useLang } from '../../../i18n';
+import { say } from '../say';
 
 /* ──────────────────────────────────────────────────────────────────────────
  * V1.5 review player (#/review/<code>). Read-only: play, scrub, and leave
@@ -22,6 +24,7 @@ const fmt = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart
 const uid = () => `c_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
 export default function ReviewPage({ code }: { code: string }) {
+  useLang();
   const [project, setProject] = useState<Project | null>(null);
   const [err, setErr] = useState('');
   const [time, setTime] = useState(0);
@@ -126,9 +129,9 @@ export default function ReviewPage({ code }: { code: string }) {
     return (
       <div className="motionlab-v1 v1-review">
         <div className="v1-review-empty" role="alert">
-          <h1>Can’t open this review link</h1>
+          <h1>{say('Can’t open this review link', 'यह रिव्यू लिंक नहीं खुल सका', 'Yeh review link nahi khul saka')}</h1>
           <p>{err}</p>
-          <a href="#/">Go to Kaatchat</a>
+          <a href="#/">{say('Go to Kaatchat', 'Kaatchat पर जाएँ', 'Kaatchat par jao')}</a>
         </div>
       </div>
     );
@@ -140,7 +143,7 @@ export default function ReviewPage({ code }: { code: string }) {
       <header className="v1-review-head">
         <span className="logo">MOTIONLAB</span>
         <span className="v1-review-title">{project.name}</span>
-        <span className="v1-review-tag">Review · read-only</span>
+        <span className="v1-review-tag">{say('Review · read-only', 'रिव्यू · सिर्फ़ देखने के लिए', 'Review · sirf dekhne ke liye')}</span>
       </header>
       <main className="v1-review-main">
         <section className="v1-review-stage">
@@ -151,7 +154,7 @@ export default function ReviewPage({ code }: { code: string }) {
             onClick={() => setPlaying((p) => !p)}
           />
           {media && (
-            <p className="v1-review-note">This edit uses imported footage, which links don’t carry — it appears as a grey placeholder.</p>
+            <p className="v1-review-note">{say('This edit uses imported footage, which links don’t carry — it appears as a grey placeholder.', 'इस एडिट में इम्पोर्ट की गई फ़ुटेज है, जो लिंक के साथ नहीं जाती — वह स्लेटी खाली जगह की तरह दिखेगी।', 'Is edit mein import ki gayi footage hai, jo link ke saath nahi jaati — woh grey placeholder jaisi dikhegi.')}</p>
           )}
           <div className="v1-review-controls">
             <button className="btn-play" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause' : 'Play'}>{playing ? '⏸' : '▶'}</button>
@@ -180,21 +183,21 @@ export default function ReviewPage({ code }: { code: string }) {
         </section>
 
         <aside className="v1-review-side">
-          <h2>Comments</h2>
-          <input className="v1-review-name" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
+          <h2>{say('Comments', 'टिप्पणियाँ', 'Comments')}</h2>
+          <input className="v1-review-name" placeholder={say('Your name', 'आपका नाम', 'Aapka naam')} value={name} onChange={(e) => setName(e.target.value)} />
           <textarea
             className="v1-review-input"
             rows={3}
-            placeholder={`Comment at ${fmt(time)}…`}
+            placeholder={`${say('Comment at', 'टिप्पणी', 'Comment at')} ${fmt(time)}…`}
             value={draft}
             onFocus={() => setPlaying(false)}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); add(); } }}
           />
-          <button className="btn-primary v1-review-add" onClick={add} disabled={!draft.trim()}>Add comment at {fmt(time)}</button>
+          <button className="btn-primary v1-review-add" onClick={add} disabled={!draft.trim()}>{say('Add comment at', 'यहाँ टिप्पणी जोड़ें:', 'Comment jodo')} {fmt(time)}</button>
 
           <ol className="v1-review-list">
-            {comments.length === 0 && <li className="v1-review-none">No comments yet. Pause where something needs changing and write it down.</li>}
+            {comments.length === 0 && <li className="v1-review-none">{say('No comments yet. Pause where something needs changing and write it down.', 'अभी कोई टिप्पणी नहीं। जहाँ कुछ बदलना हो वहाँ रोकें और लिख दें।', 'Abhi koi comment nahi. Jahan kuch badalna ho wahan roko aur likh do.')}</li>}
             {comments.map((c) => (
               <li key={c.id}>
                 <button className="v1-review-at" onClick={() => { setPlaying(false); setTime(c.time); }}>{fmt(c.time)}</button>
@@ -206,13 +209,13 @@ export default function ReviewPage({ code }: { code: string }) {
 
           <div className="v1-review-send">
             <button className="btn-primary v1-review-send-btn" onClick={() => void send()} disabled={!comments.length}>
-              Send feedback ({comments.length})
+              {say('Send feedback', 'फ़ीडबैक भेजें', 'Feedback bhejo')} ({comments.length})
             </button>
             {reply && (
               <>
-                <p>Send this link back to the creator — opening it pins your comments to their timeline.</p>
+                <p>{say('Send this link back to the creator — opening it pins your comments to their timeline.', 'यह लिंक बनाने वाले को वापस भेजें — इसे खोलते ही आपकी टिप्पणियाँ उनकी टाइमलाइन पर लग जाएँगी।', 'Yeh link banane wale ko wapas bhejo — ise kholte hi aapke comments unki timeline par lag jayenge.')}</p>
                 <textarea className="v1-review-reply" readOnly rows={3} value={reply} onFocus={(e) => e.currentTarget.select()} />
-                <button className="btn-secondary" onClick={() => void copy()}>{copied ? 'Copied ✓' : 'Copy link'}</button>
+                <button className="btn-secondary" onClick={() => void copy()}>{copied ? say('Copied ✓', 'कॉपी हो गया ✓', 'Copy ho gaya ✓') : say('Copy link', 'लिंक कॉपी करें', 'Link copy karo')}</button>
               </>
             )}
           </div>

@@ -7,6 +7,7 @@ const L = (en: string): string => {
   return (t(key) as string | undefined) || en;            // unknown labels stay English
 };
 import { selectionOf, useV1 } from '../store';
+import { say } from '../say';
 import { cubicBezier, resolveBase } from '../engine/interp';
 import type { AnimatedProperty, Bezier, BlendMode, Easing, Gradient, Layer, MatteMode, RevealMode, V2 } from '../types';
 import { BLEND_MODES } from '../types';
@@ -116,7 +117,7 @@ export default function V1Inspector() {
 
       {audio ? (
         <>
-          <div className="v1-audio-note">Audio layer — sound only, nothing on the canvas. Use the Audio section to set volume and fades; trim and move it on the timeline.</div>
+          <div className="v1-audio-note">{say('Audio layer — sound only, nothing on the canvas. Use the Audio section to set volume and fades; trim and move it on the timeline.', 'ऑडियो लेयर — सिर्फ़ आवाज़, कैनवस पर कुछ नहीं। आवाज़ और फ़ेड Audio सेक्शन में सेट करें; ट्रिम और जगह टाइमलाइन पर बदलें।', 'Audio layer — sirf sound, canvas par kuch nahi. Volume aur fades Audio section mein set karo; trim aur move timeline par karo.')}</div>
           {selCount > 1 && <section className="v1-section">{alignBlock}</section>}
         </>
       ) : (
