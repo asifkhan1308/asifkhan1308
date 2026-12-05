@@ -424,7 +424,16 @@ function drawTextReveal(
  *  Hindi text uses it on every device (Latin text keeps the chosen font). */
 const DEVANAGARI_FAMILY = '"Kaatchat Devanagari"';
 const GENERIC = /(?:^|,)\s*(?:sans-serif|serif|monospace|system-ui|cursive|fantasy|ui-[a-z-]+)\s*$/i;
+/** The bundled Inter is registered as "Inter Variable"; a stack that asks for
+ *  plain Inter (every Studio default) gets it first, so text looks the same on
+ *  every device instead of falling back to the system font. */
+const INTER_FAMILY = '"Inter Variable"';
+export function withBundledInter(stack: string): string {
+  return /^\s*["']?Inter["']?\s*(?:,|$)/.test(stack) ? `${INTER_FAMILY}, ${stack}` : stack;
+}
+
 export function withDevanagari(stack: string): string {
+  stack = withBundledInter(stack);
   if (stack.includes('Kaatchat Devanagari')) return stack;
   const m = stack.match(GENERIC);
   return m ? `${stack.slice(0, m.index)}${m.index ? ', ' : ''}${DEVANAGARI_FAMILY}, ${m[0].replace(/^,\s*/, '').trim()}` : `${stack}, ${DEVANAGARI_FAMILY}`;
@@ -436,11 +445,15 @@ export const textsOf = (project: Project): string[] => project.layers.flatMap((l
 /** Load the bundled Devanagari font before drawing text that needs it
  *  (canvas text doesn't wait for web fonts). Resolves quickly when absent. */
 export function ensureTextFonts(texts: string[]): Promise<void> {
-  if (typeof document === 'undefined' || !document.fonts || !texts.some((t) => /\p{Script=Devanagari}/u.test(t))) return Promise.resolve();
-  return Promise.all([
-    document.fonts.load(`400 32px ${DEVANAGARI_FAMILY}`, 'नमस्ते'),
-    document.fonts.load(`700 32px ${DEVANAGARI_FAMILY}`, 'नमस्ते'),
-  ]).then(() => undefined, () => undefined);
+  if (typeof document === 'undefined' || !document.fonts || !texts.some((t) => t.trim())) return Promise.resolve();
+  const loads = [document.fonts.load(`400 32px ${INTER_FAMILY}`, 'Aa')];
+  if (texts.some((t) => /\p{Script=Devanagari}/u.test(t))) {
+    loads.push(
+      document.fonts.load(`400 32px ${DEVANAGARI_FAMILY}`, 'नमस्ते'),
+      document.fonts.load(`700 32px ${DEVANAGARI_FAMILY}`, 'नमस्ते'),
+    );
+  }
+  return Promise.all(loads).then(() => undefined, () => undefined);
 }
 
 /** User-perceived characters (grapheme clusters), so a reveal never splits a

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { t, useLang } from '../../../i18n';
+import { say } from '../say';
 import { useShallow } from 'zustand/react/shallow';
 import { useV1 } from '../store';
 import { useCloud } from '../cloud/useCloud';
@@ -34,7 +35,7 @@ export default function CloudDialog({ onClose }: { onClose: () => void }) {
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal v1-cloud" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Cloud">
         <div className="modal-header">
-          <h2>Cloud</h2>
+          <h2>{say('Cloud', 'क्लाउड', 'Cloud')}</h2>
           <button className="btn-close" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <div className="modal-content">
@@ -42,16 +43,16 @@ export default function CloudDialog({ onClose }: { onClose: () => void }) {
           {!c.configured ? <Setup /> : !c.user ? <SignIn kind={c.kind} /> : (
             <>
               <div className="v1-cloud-who">
-                <span>Signed in as <b>{c.user.email}</b>{c.kind === 'memory' && <span className="v1-cloud-badge">demo · this browser only</span>}</span>
+                <span>{say('Signed in as', 'साइन इन:', 'Signed in as')} <b>{c.user.email}</b>{c.kind === 'memory' && <span className="v1-cloud-badge">{say('demo · this browser only', 'डेमो · सिर्फ़ इस ब्राउज़र में', 'demo · sirf is browser mein')}</span>}</span>
                 <button type="button" className="btn-ghost" onClick={() => void useCloud.getState().signOut()}>{t('studio.cloud.signOut')}</button>
               </div>
 
               <section className="v1-cloud-section" aria-label="This project">
-                <h3>This project · {projectName}</h3>
+                <h3>{say('This project', 'यह प्रोजेक्ट', 'Yeh project')} · {projectName}</h3>
                 <p className="v1-cloud-note">
-                  {!c.link ? 'Only on this device.'
-                    : c.link.role === 'viewer' ? 'Shared with you to view — you can open it, not save it.'
-                    : `In the cloud · last saved ${new Date(c.link.updatedAt).toLocaleString()}.`}
+                  {!c.link ? say('Only on this device.', 'सिर्फ़ इस डिवाइस पर।', 'Sirf is device par.')
+                    : c.link.role === 'viewer' ? say('Shared with you to view — you can open it, not save it.', 'आपके साथ देखने के लिए शेयर किया गया — आप इसे खोल सकते हैं, सेव नहीं कर सकते।', 'Aapke saath dekhne ke liye share kiya gaya — aap ise khol sakte hain, save nahi kar sakte.')
+                    : `${say('In the cloud · last saved', 'क्लाउड में · आख़िरी बार सेव', 'Cloud mein · last saved')} ${new Date(c.link.updatedAt).toLocaleString()}.`}
                 </p>
                 {c.link?.role !== 'viewer' && (
                   <button type="button" className="btn-primary" disabled={c.busy} onClick={() => void useCloud.getState().save()}>
@@ -63,20 +64,20 @@ export default function CloudDialog({ onClose }: { onClose: () => void }) {
 
               <section className="v1-cloud-section" aria-label="Cloud projects">
                 <h3>{t('studio.cloud.projects')}</h3>
-                {rows.length === 0 ? <p className="v1-cloud-note">Nothing yet. Projects you save, or that people share with you, show up here.</p> : (
+                {rows.length === 0 ? <p className="v1-cloud-note">{say('Nothing yet. Projects you save, or that people share with you, show up here.', 'अभी कुछ नहीं। आप जो प्रोजेक्ट सेव करेंगे, या लोग आपके साथ शेयर करेंगे, वे यहाँ दिखेंगे।', 'Abhi kuch nahi. Aap jo projects save karoge, ya log aapke saath share karenge, woh yahan dikhenge.')}</p> : (
                   <ul className="v1-cloud-list">
                     {rows.map((r) => (
                       <li key={r.id} className={c.link?.cloudId === r.id ? 'current' : ''}>
                         <div className="v1-cloud-row-main">
                           <b>{r.name}</b>
                           <span className="v1-cloud-note">
-                            {r.owner ? 'Yours' : `Shared by ${r.ownerEmail} · ${r.role}`} · saved {new Date(r.updatedAt).toLocaleString()} by {r.updatedBy}
+                            {r.owner ? say('Yours', 'आपका', 'Aapka') : `${say('Shared by', 'शेयर करने वाले:', 'Shared by')} ${r.ownerEmail} · ${r.role}`} · {say('saved', 'सेव', 'saved')} {new Date(r.updatedAt).toLocaleString()} {say('by', '·', 'by')} {r.updatedBy}
                           </span>
                         </div>
                         <button type="button" className="btn-ghost" disabled={c.busy} onClick={async () => { if (await useCloud.getState().open(r.id)) onClose(); }}>{t('studio.cloud.open')}</button>
                         {r.owner && (
                           <button type="button" className="btn-ghost" disabled={c.busy}
-                            onClick={async () => { if (confirm(`Delete “${r.name}” from the cloud for everyone? Copies on devices stay.`) && await useCloud.getState().remove(r.id)) void refresh(); }}>
+                            onClick={async () => { if (confirm(say(`Delete “${r.name}” from the cloud for everyone? Copies on devices stay.`, `“${r.name}” को सबके लिए क्लाउड से मिटाएँ? डिवाइस पर रखी कॉपियाँ बनी रहेंगी।`, `“${r.name}” ko sabke liye cloud se delete karein? Devices par rakhi copies rahengi.`)) && await useCloud.getState().remove(r.id)) void refresh(); }}>
                             {t('studio.cloud.delete')}
                           </button>
                         )}
@@ -85,7 +86,7 @@ export default function CloudDialog({ onClose }: { onClose: () => void }) {
                   </ul>
                 )}
               </section>
-              <p className="v1-cloud-note">Imported video, audio and images stay on each device; a collaborator sees a placeholder until they add the same file.</p>
+              <p className="v1-cloud-note">{say('Imported video, audio and images stay on each device; a collaborator sees a placeholder until they add the same file.', 'इम्पोर्ट किए गए वीडियो, ऑडियो और इमेज हर डिवाइस पर ही रहते हैं; साथी को तब तक खाली जगह दिखती है जब तक वह वही फ़ाइल न जोड़े।', 'Import kiye gaye video, audio aur images har device par hi rehte hain; collaborator ko placeholder dikhta hai jab tak woh wahi file na jode.')}</p>
             </>
           )}
         </div>
@@ -104,9 +105,9 @@ function SignIn({ kind }: { kind: string | null }) {
       const r = await useCloud.getState().signInWithEmail(email);
       if (r === 'link-sent') setSent(true);
     }}>
-      <h3>Sign in to save projects to the cloud and work together</h3>
+      <h3>{say('Sign in to save projects to the cloud and work together', 'प्रोजेक्ट क्लाउड में सेव करने और साथ काम करने के लिए साइन इन करें', 'Projects cloud mein save karne aur saath kaam karne ke liye sign in karo')}</h3>
       {sent ? (
-        <p className="v1-cloud-note" role="status">Check {email} — click the link in the email to finish signing in. You can close this tab’s dialog meanwhile.</p>
+        <p className="v1-cloud-note" role="status">{say(`Check ${email} — click the link in the email to finish signing in. You can close this tab’s dialog meanwhile.`, `${email} देखें — साइन इन पूरा करने के लिए ईमेल में दिए लिंक पर क्लिक करें। तब तक यह डायलॉग बंद कर सकते हैं।`, `${email} check karo — sign in poora karne ke liye email mein diye link par click karo. Tab tak yeh dialog band kar sakte ho.`)}</p>
       ) : (
         <>
           <input className="text-input" type="email" required placeholder="you@example.com" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -133,8 +134,8 @@ function Share({ members, onChange }: { members: CloudMember[]; onChange: () => 
       }}>
         <input className="text-input" type="email" required placeholder="collaborator@example.com" aria-label="Share with email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <select aria-label="Access" value={role} onChange={(e) => setRole(e.target.value as CloudMember['role'])}>
-          <option value="editor">Can edit</option>
-          <option value="viewer">Can view</option>
+          <option value="editor">{say('Can edit', 'बदल सकते हैं', 'Edit kar sakte hain')}</option>
+          <option value="viewer">{say('Can view', 'देख सकते हैं', 'Dekh sakte hain')}</option>
         </select>
         <button type="submit" className="btn-ghost" disabled={busy}>{t('studio.cloud.share')}</button>
       </form>
@@ -142,14 +143,14 @@ function Share({ members, onChange }: { members: CloudMember[]; onChange: () => 
         <ul className="v1-cloud-members" aria-label="People with access">
           {members.map((m) => (
             <li key={m.email}>
-              <span>{m.email} · {m.role === 'editor' ? 'can edit' : 'can view'}</span>
+              <span>{m.email} · {m.role === 'editor' ? say('can edit', 'बदल सकते हैं', 'edit kar sakte hain') : say('can view', 'देख सकते हैं', 'dekh sakte hain')}</span>
               <button type="button" className="btn-ghost" aria-label={`Remove ${m.email}`} disabled={busy}
-                onClick={async () => { if (await useCloud.getState().unshare(m.email)) onChange(); }}>Remove</button>
+                onClick={async () => { if (await useCloud.getState().unshare(m.email)) onChange(); }}>{say('Remove', 'हटाएँ', 'Hatao')}</button>
             </li>
           ))}
         </ul>
       )}
-      <p className="v1-cloud-note">They sign in with that email and find it under Cloud projects. Saves show up for everyone live.</p>
+      <p className="v1-cloud-note">{say('They sign in with that email and find it under Cloud projects. Saves show up for everyone live.', 'वे उसी ईमेल से साइन इन करके इसे क्लाउड प्रोजेक्ट में पाएँगे। हर सेव सबको तुरंत दिखता है।', 'Woh usi email se sign in karke ise Cloud projects mein paayenge. Har save sabko turant dikhta hai.')}</p>
     </div>
   );
 }
@@ -166,16 +167,17 @@ function Setup() {
   };
   return (
     <form className="v1-cloud-section" onSubmit={(e) => { e.preventDefault(); connect({ url: url.trim(), key: key.trim() }); }}>
-      <h3>Connect Studio Cloud</h3>
+      <h3>{say('Connect Studio Cloud', 'Studio Cloud जोड़ें', 'Studio Cloud connect karo')}</h3>
       <p className="v1-cloud-note">
-        Studio Cloud runs on a free Supabase project. Paste its Project URL and publishable key (Supabase → Project Settings → API).
-        See docs/CLOUD.md for the one-time setup.
+        {say('Studio Cloud runs on a free Supabase project. Paste its Project URL and publishable key (Supabase → Project Settings → API). See docs/CLOUD.md for the one-time setup.',
+          'Studio Cloud एक मुफ़्त Supabase प्रोजेक्ट पर चलता है। उसका Project URL और publishable key चिपकाएँ (Supabase → Project Settings → API)। एक बार के सेटअप के लिए docs/CLOUD.md देखें।',
+          'Studio Cloud ek free Supabase project par chalta hai. Uska Project URL aur publishable key paste karo (Supabase → Project Settings → API). Ek baar ke setup ke liye docs/CLOUD.md dekho.')}
       </p>
       {err && <div className="v1-gen-err" role="alert">{err}</div>}
       <input className="text-input" placeholder="https://xxxx.supabase.co" aria-label="Project URL" value={url} onChange={(e) => setUrl(e.target.value)} />
       <input className="text-input" placeholder="sb_publishable_… or anon key" aria-label="Publishable key" value={key} onChange={(e) => setKey(e.target.value)} />
-      <button type="submit" className="btn-primary">Connect</button>
-      <button type="button" className="btn-ghost" onClick={() => connect({ url: 'memory:', key: '' })}>Try the demo (this browser only)</button>
+      <button type="submit" className="btn-primary">{say('Connect', 'जोड़ें', 'Connect')}</button>
+      <button type="button" className="btn-ghost" onClick={() => connect({ url: 'memory:', key: '' })}>{say('Try the demo (this browser only)', 'डेमो आज़माएँ (सिर्फ़ इस ब्राउज़र में)', 'Demo try karo (sirf is browser mein)')}</button>
     </form>
   );
 }
@@ -184,7 +186,7 @@ function ResetLink() {
   if (!cloudConfig()) return null;
   return (
     <button type="button" className="btn-link v1-cloud-reset" onClick={() => { setCloudConfig(null); void useCloud.getState().init(); }}>
-      Change cloud connection
+      {say('Change cloud connection', 'क्लाउड कनेक्शन बदलें', 'Cloud connection badlo')}
     </button>
   );
 }

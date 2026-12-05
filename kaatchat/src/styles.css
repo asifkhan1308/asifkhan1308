@@ -21,7 +21,7 @@
   --line-faint: #EAEAEC;
   --text: #111318;
   --text-2: rgba(17, 19, 24, .62);
-  --text-3: rgba(17, 19, 24, .42);
+  --text-3: rgba(17, 19, 24, .6);  /* ≥4.5:1 on the page and card backgrounds (WCAG AA) */
   --accent: #111111;
   --accent-hover: #2A2A2E;
   --accent-active: #000000;
@@ -65,7 +65,7 @@
   --line-faint: #232327;
   --text: #F2F2F4;
   --text-2: rgba(242, 242, 244, .66);
-  --text-3: rgba(242, 242, 244, .42);
+  --text-3: rgba(242, 242, 244, .6);
   --accent: #F2F2F4;
   --accent-hover: #FFFFFF;
   --accent-active: #D8D8DC;

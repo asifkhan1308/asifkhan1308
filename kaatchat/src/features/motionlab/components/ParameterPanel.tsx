@@ -14,7 +14,8 @@ export default function ParameterPanel({ template, project }: ParameterPanelProp
     <div className="parameter-panel">
       <div className="panel-header">{template.name}</div>
       <div className="parameters">
-        {template.parameters.map((param) => (
+        {/* The project-wide Duration below is the one preview and export use. */}
+        {template.parameters.filter((param) => param.id !== 'duration').map((param) => (
           <div key={param.id} className="parameter">
             <label className="param-label">{param.label}</label>
             {param.type === 'slider' && (

@@ -378,7 +378,12 @@ test('Studio V1.5: share a review link, comment as a reviewer, pin feedback to t
   await expect(rev.locator('.v1-review-title')).toHaveText('Untitled Project');
   const frame = () => rev.evaluate(() => {
     const c = document.querySelector('.v1-review-canvas') as HTMLCanvasElement;
-    return [...c.getContext('2d')!.getImageData(c.width >> 1, (c.height >> 1) - 10, 1, 1).data];
+    // A band across the middle, not one pixel: a single pixel can fall between
+    // the title's letters depending on the font's exact shapes.
+    const d = c.getContext('2d')!.getImageData(0, (c.height >> 1) - 60, c.width, 120).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+    return sum;
   });
   const scrub = rev.locator('.v1-review-scrub input');
   const seekTo = (t: number) => scrub.evaluate((el, v) => {
@@ -1333,4 +1338,24 @@ test('Studio: Hindi titles render with the bundled Devanagari font, also through
     // Fully revealed, it must look exactly like the plain title (shaped as one line, not letter by letter).
     await expect.poll(async () => (await frame()).h, { message: mode }).toBe(plain.h);
   }
+});
+
+test('Studio: shortcut descriptions, the Cloud dialog and the audio note in Hindi and Hinglish', async ({ page }) => {
+  await page.addInitScript(() => { if (!localStorage.getItem('kaatchat.lang')) localStorage.setItem('kaatchat.lang', 'hi'); });
+  await page.goto('/#/studio');
+  await expect(page.locator('.v1-tool', { hasText: 'आयत' })).toBeVisible();
+  await page.keyboard.press('?');
+  await expect(page.locator('.v1-keys-row', { hasText: 'Space' })).toContainText('चलाएँ / रोकें');
+  await expect(page.locator('.v1-keys-row', { hasText: 'खींचें' }).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Cloud|^क्लाउड/ }).click();
+  const dlg = page.getByRole('dialog', { name: 'Cloud' });
+  await expect(dlg.locator('h2')).toHaveText('क्लाउड');
+  await expect(dlg).toContainText('Studio Cloud जोड़ें');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => localStorage.setItem('kaatchat.lang', 'hinglish'));
+  await page.reload();
+  await expect(page.locator('.v1-ai-generate')).toHaveText('Banao ▸');
+  await page.keyboard.press('?');
+  await expect(page.locator('.v1-keys-row', { hasText: 'Space' })).toContainText('Play / pause karo');
 });
