@@ -1,6 +1,6 @@
 name: Kaatchat website
 
-# Publishes the marketing site at the Pages root and the web editor under /app/,
+# Publishes the marketing site at the Pages root and the web editor under /editor/,
 # after the Kaatchat tests pass on main. One-time setup: repository Settings →
 # Pages → Build and deployment → Source: "GitHub Actions".
 
@@ -59,10 +59,10 @@ jobs:
         run: |
           rm -rf _site && mkdir _site
           cp -r kaatchat/site/. _site/
-          cp -r kaatchat/dist _site/app
+          cp -r kaatchat/dist _site/editor
           # Point the site's "Open the web app" button at this deployment.
-          sed -i "s#appUrl: ''#appUrl: '${BASE_URL}/app/'#" _site/config.js
-          grep -q "appUrl: '${BASE_URL}/app/'" _site/config.js
+          sed -i "s#appUrl: ''#appUrl: '${BASE_URL}/editor/'#" _site/config.js
+          grep -q "appUrl: '${BASE_URL}/editor/'" _site/config.js
           # Host-specific files that Pages does not use.
           rm -f _site/vercel.json _site/_headers _site/README.md
           touch _site/.nojekyll

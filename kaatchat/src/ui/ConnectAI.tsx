@@ -57,6 +57,10 @@ export function ConnectAI({ onDone, compact = false }: { onDone?: () => void; co
     const id = providerForKey(k) ?? pick;
     setBusy(true);
     setMsg(null);
+    // A key already saved for this provider is put back if the new one fails
+    // (the browser can read it back; the desktop keychain never exposes it).
+    const previous = keyStore.webKey(id);
+    const hadKey = await keyStore.has(id).catch(() => false);
     try {
       await keyStore.set(id, k, true);
       const s = getAISettings();
@@ -68,7 +72,8 @@ export function ConnectAI({ onDone, compact = false }: { onDone?: () => void; co
       toast(`${PROVIDERS[id].name} connected — Ask now understands plain language.`);
       onDone?.();
     } catch (e) {
-      await keyStore.clear(id).catch(() => undefined);
+      if (previous) await keyStore.set(id, previous, true).catch(() => undefined);
+      else if (!hadKey) await keyStore.clear(id).catch(() => undefined);
       const text = e instanceof AIError ? e.message : e instanceof DOMException && e.name === 'TimeoutError' ? 'No answer within 20 seconds — check your internet and try again.' : e instanceof Error ? e.message : String(e);
       setMsg({ ok: false, text: `That key didn’t work: ${text}` });
     } finally {
