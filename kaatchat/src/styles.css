@@ -408,3 +408,22 @@ label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; 
 .connect-ai-steps form { flex-wrap: wrap; gap: 6px; }
 .connect-ai-open { width: 100%; justify-content: center; margin: 8px 0; }
 .note.ok { border-color: var(--line-strong, var(--line)); color: var(--text); }
+
+/* iPhone / iPad home-screen app: keep content clear of the notch and home bar. */
+@supports (padding: env(safe-area-inset-top)) {
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+}
+/* Timecodes and counters don't jitter as digits change. */
+.mono, .timecode, time { font-variant-numeric: tabular-nums; }
+
+/* Point-and-comment on the preview (PreviewNotes) */
+.note-catcher { position: absolute; z-index: 3; cursor: crosshair; outline: 1px dashed rgba(255,255,255,.45); outline-offset: -1px; }
+.note-pin { position: absolute; z-index: 4; transform: translate(-50%, -50%); }
+.note-dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #FFFFFF; color: #111111; font-size: 11px; font-weight: 700; box-shadow: 0 0 0 3px rgba(0,0,0,.35); cursor: default; }
+.note-card { display: none; position: absolute; left: 50%; top: 30px; transform: translateX(-50%); width: 240px; padding: 10px; gap: 6px; flex-direction: column; border-radius: var(--r-md); background: var(--surface-1); color: var(--text); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.note-card p { margin: 0; font-size: 13px; }
+.note-pin:hover .note-card, .note-pin:focus-within .note-card { display: flex; }
+.note-draft { position: absolute; z-index: 5; transform: translate(-50%, 14px); display: flex; gap: 6px; padding: 6px; border-radius: var(--r-md); background: var(--surface-1); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.note-draft .input { width: 220px; }
+.note-list { position: absolute; z-index: 4; right: 12px; top: 12px; max-width: 260px; max-height: 50%; overflow: auto; list-style: none; margin: 0; padding: 6px; display: flex; flex-direction: column; gap: 2px; border-radius: var(--r-md); background: var(--surface-1); color: var(--text); border: 1px solid var(--line); }
+.note-list li { display: flex; align-items: center; gap: 6px; min-width: 0; }

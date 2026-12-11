@@ -261,7 +261,9 @@ export function rulePlan(text: string, doc: EditView, index: ProjectIndex, playh
     cmds.push({ type: 'punch_in', amount: 1.15, pattern: /(no|remove) punch/.test(t) ? 'none' : 'alternate' });
     said.push('punch in on alternate clips');
   }
-  const titled = /(?:add|put)\s+(?:a\s+)?(?:title|text|heading)\s*(?:saying|that says|:)?\s*["“']([^"”']{1,120})["”']/.exec(text);
+  // Case-insensitive ("Add a title…"), and a style word may sit before "title"
+  // ("a kinetic title", "a lower third title"). The quoted text keeps its case.
+  const titled = /(?:add|put)\s+(?:an?\s+)?(?:(?:kinetic|animated|typewriter|big|small|lower[- ]third)\s+)?(?:title|text|heading)\s*(?:saying|that says|:)?\s*["“']([^"”']{1,120})["”']/i.exec(text);
   if (titled) {
     const kinetic = /kinetic|animated/.test(t);
     const pos = /lower third/.test(t) ? 'lower-third' : /top/.test(t) ? 'top' : /bottom/.test(t) ? 'bottom' : 'center';

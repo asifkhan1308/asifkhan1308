@@ -14,7 +14,7 @@ everything in this browser; two tabs can sign in as two people to try sharing.
 
 ## One-time setup (about 10 minutes)
 
-The app is published at `https://asifkhan1308.github.io/asifkhan1308/app/` (GitHub Pages).
+The app is published on Vercel with the website: the editor is at `https://kaatchat-website.vercel.app/editor/` (`/studio` redirects there).
 Use your own address below if it differs.
 
 **Status (5 Dec 2026):** steps 1, 2 and 5 are done. The project `kaatchat`
@@ -29,8 +29,8 @@ and, optionally, step 4 (Google).
    [`supabase/migrations/20261023000000_studio_cloud.sql`](../supabase/migrations/20261023000000_studio_cloud.sql)
    → *Run*. (Safe to run again.)
 3. **Allow the app's address.** Supabase → *Authentication* → *URL Configuration*:
-   - *Site URL*: `https://asifkhan1308.github.io/asifkhan1308/app/`
-   - *Redirect URLs*: add `https://asifkhan1308.github.io/asifkhan1308/app/**`
+   - *Site URL*: `https://kaatchat-website.vercel.app/editor/`
+   - *Redirect URLs*: add `https://kaatchat-website.vercel.app/editor/**` (and `https://asifkhan1308-kaatchat.vercel.app/editor/**` while that address is in use)
      (and `http://localhost:5173/**` for local development).
    Email-link sign-in is on by default.
 4. **Google sign-in (optional).**

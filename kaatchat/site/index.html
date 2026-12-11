@@ -25,8 +25,10 @@
       <span class="by">by Asif Khan</span>
       <nav class="links" aria-label="Sections">
         <a href="#features">Features</a>
-        <a href="#privacy">Privacy</a>
+        <a href="#compare">Browser or app</a>
+        <a href="#ios">iPhone &amp; iPad</a>
         <a href="#download">Download</a>
+        <a href="#faq">FAQ</a>
       </nav>
       <span class="spacer"></span>
       <a class="icon-btn" href="https://www.instagram.com/asifkhan.mov/" target="_blank" rel="noreferrer noopener" title="Instagram" aria-label="Instagram">
@@ -47,20 +49,22 @@
 
     <main id="top">
       <section class="hero">
-        <p class="eyebrow mono">Talk to your footage</p>
+        <p class="eyebrow mono">Use it in your browser, or download the app.</p>
         <h1>Shoot once.<br />Edit intelligently.<br />Create more.</h1>
         <p class="lead">
           Kaatchat is a video editor with an assistant built in. Ask for what you want — “turn this into a 30-second Reel” — and it proposes an edit you can preview, change or undo. Your footage is processed on your own machine.
         </p>
         <div class="cta">
-          <a class="btn primary app-link" href="#" hidden>Edit a video now — free, in your browser</a>
-          <a class="btn dl-link" href="#download" hidden>Download for Windows or Mac</a>
-          <a class="btn" href="#features">See what it does</a>
+          <a class="btn primary app-link" href="#" hidden>Launch Studio in Browser</a>
+          <a class="btn dl-link" href="#download" hidden>Download for Windows</a>
+          <a class="btn" href="#ios">Get on iOS</a>
+          <a class="btn ghost" href="#features">See what it does</a>
         </div>
         <p class="fine mono">Free · MPL-2.0 open source · No account · No uploads</p>
       </section>
 
       <section class="shot" aria-label="The Kaatchat editor">
+        <a class="shot-open app-link" href="#" hidden>Open this editor in your browser →</a>
         <img src="assets/editor.png" width="1440" height="900" alt="The Kaatchat editor: a vertical 9:16 edit of a talking-head clip with a title layer, two clips and a music track with its beat grid." loading="eager" />
       </section>
 
@@ -143,6 +147,36 @@
         <p>Kaatchat will not pretend to do what it cannot. This release does not generate images, video, B-roll or music, does not do colour grading beyond its looks, and does not label speakers automatically. Those are later, if they can be done well.</p>
       </section>
 
+
+      <section id="compare" class="compare">
+        <h2>Browser or app?</h2>
+        <p class="lead">The same editor either way, with the same AI assistant and your footage processed on your own device. Pick what suits the moment.</p>
+        <div class="table compare-table" role="table" aria-label="Browser and desktop app compared">
+          <div role="row" class="head"><span role="columnheader"></span><span role="columnheader">In your browser</span><span role="columnheader">Desktop app (Windows, Mac)</span></div>
+          <div role="row"><span role="rowheader">Install</span><span role="cell">None — open the link</span><span role="cell">One installer, about 115 MB</span></div>
+          <div role="row"><span role="rowheader">Where your video is processed</span><span role="cell">On this device, in the browser</span><span role="cell">On this computer</span></div>
+          <div role="row"><span role="rowheader">Projects</span><span role="cell">Saved in this browser; optional cloud sync</span><span role="cell">Saved on this computer; optional cloud sync</span></div>
+          <div role="row"><span role="rowheader">AI keys</span><span role="cell">Kept in this browser</span><span role="cell">Kept in your system keychain</span></div>
+          <div role="row"><span role="rowheader">Best for</span><span role="cell">Trying it now, quick edits, any computer</span><span role="cell">Long projects and big files, working offline</span></div>
+          <div role="row"><span role="rowheader">Browser support</span><span role="cell">Chrome, Edge or another Chromium browser</span><span role="cell">—</span></div>
+        </div>
+        <div class="cta">
+          <a class="btn primary app-link" href="#" hidden>Launch Studio in Browser</a>
+          <a class="btn" href="#download">Download the app</a>
+        </div>
+      </section>
+
+      <section id="ios" class="ios">
+        <h2>On iPhone and iPad</h2>
+        <p class="lead">Add Kaatchat to your Home Screen and it opens full-screen like an app — no App Store needed.</p>
+        <ol class="steps">
+          <li><span class="num mono">1</span><div><b>Open the editor in Safari</b><p class="muted small">Tap <a class="app-link" href="#" hidden>Launch Studio</a> on your iPhone or iPad.</p></div></li>
+          <li><span class="num mono">2</span><div><b>Tap Share</b><p class="muted small">The square with an arrow, at the bottom of Safari.</p></div></li>
+          <li><span class="num mono">3</span><div><b>Add to Home Screen</b><p class="muted small">Kaatchat appears with its icon and opens without the browser bars.</p></div></li>
+        </ol>
+        <p class="small muted">Video encoding on iPhone depends on the WebCodecs support in your iOS version; a native App Store build is planned.</p>
+      </section>
+
       <section id="download" class="download">
         <h2>Get Kaatchat</h2>
         <div class="cards">
@@ -177,6 +211,15 @@
           </div>
         </div>
         <p class="small muted">A Linux build is planned; the editor already runs in the browser there.</p>
+      </section>
+
+      <section id="faq" class="faq">
+        <h2>Questions</h2>
+        <details><summary>Is it free?</summary><p class="muted">Yes. Kaatchat is free and open source (MPL-2.0). There is no account and no subscription.</p></details>
+        <details><summary>Do my videos get uploaded?</summary><p class="muted">No. Videos are decoded, transcribed and exported on your own device. If you connect an AI, only your request and timings are sent to the AI you chose — never the video.</p></details>
+        <details><summary>Do I need an AI key?</summary><p class="muted">No. Built-in commands work offline. For a smarter assistant, connect a free Google Gemini key in about a minute, or OpenAI or Claude.</p></details>
+        <details><summary>Which browsers work?</summary><p class="muted">Chrome, Edge and other Chromium browsers on Windows, Mac, Linux and Android. Safari on iPhone and iPad works for editing; exporting depends on your iOS version.</p></details>
+        <details><summary>Browser or desktop app?</summary><p class="muted">The same editor. The app suits long projects and working offline; the browser needs no install. <a href="#compare">Compare them</a>.</p></details>
       </section>
     </main>
 

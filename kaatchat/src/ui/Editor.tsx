@@ -12,6 +12,7 @@ import { t, tFiles } from '../i18n';
 import { pendingImport } from './pending';
 import { Timeline } from './Timeline';
 import { MediaPanel } from './MediaPanel';
+import { PreviewNotes } from './PreviewNotes';
 import { Studio, type StudioTab } from './Studio';
 import { ExportDialog } from './ExportDialog';
 import { JobsPanel, useJobs } from './Jobs';
@@ -134,6 +135,8 @@ function EditorView({ session }: { session: EditorSession }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<StudioTab>('ask');
   const [ask, setAsk] = useState<{ text: string; n: number } | null>(null);
+  const [commenting, setCommenting] = useState(false);
+  const viewerRef = useRef<HTMLDivElement>(null);
   const [showExport, setShowExport] = useState(false);
   const [showJobs, setShowJobs] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
@@ -374,7 +377,7 @@ function EditorView({ session }: { session: EditorSession }) {
       </aside>
 
       <main className="stage">
-        <div className="viewer" style={over ? { outline: '2px dashed var(--accent)', outlineOffset: -8 } : undefined}>
+        <div className="viewer" ref={viewerRef} style={over ? { outline: '2px dashed var(--accent)', outlineOffset: -8 } : undefined}>
           {doc.clips.length === 0 ? (
             <div className="empty-stage">
               <p>{t('editor.emptyTimeline')}</p>
@@ -384,6 +387,18 @@ function EditorView({ session }: { session: EditorSession }) {
             </div>
           ) : (
             <canvas ref={attachCanvas} aria-label="Preview" onClick={() => player.toggle()} />
+          )}
+          {doc.clips.length > 0 && (
+            <PreviewNotes
+              projectId={doc.id}
+              viewer={viewerRef}
+              time={time}
+              fps={doc.fps}
+              active={commenting}
+              onPause={() => player.pause()}
+              onSeek={(s) => player.seek(s)}
+              onAsk={askKaatchat}
+            />
           )}
         </div>
         <div className="transport">
@@ -397,6 +412,15 @@ function EditorView({ session }: { session: EditorSession }) {
             <Icon name="scissors" size={14} /> <span className="label">Split</span>
           </button>
           <span className="spacer" />
+          <button
+            className="btn sm"
+            aria-pressed={commenting}
+            onClick={() => setCommenting((c) => !c)}
+            disabled={!doc.clips.length}
+            title="Click the preview to pin a comment on that spot, then ask the AI to change it"
+          >
+            <Icon name="text" size={14} /> <span className="label">{commenting ? 'Done commenting' : 'Comment'}</span>
+          </button>
           <label className="row small muted">
             <span className="label">Aspect</span>
             <select
@@ -425,6 +449,7 @@ function EditorView({ session }: { session: EditorSession }) {
       <aside className={`panel right${rightOpen ? ' open' : ''}`} aria-label={t('ai.studio')}>
         <Studio
           session={session}
+          onAsk={askKaatchat}
           tab={tab}
           setTab={setTab}
           ask={ask}
