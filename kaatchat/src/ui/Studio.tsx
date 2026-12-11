@@ -13,8 +13,9 @@ import { Inspector } from './Inspector';
 import { Repurpose } from './Repurpose';
 import { BrandPanel } from './Brand';
 import { ConnectAI } from './ConnectAI';
+import { Blocks } from './Blocks';
 
-export type StudioTab = 'ask' | 'find' | 'clips' | 'brand' | 'clip' | 'history';
+export type StudioTab = 'ask' | 'blocks' | 'find' | 'clips' | 'brand' | 'clip' | 'history';
 
 interface Props {
   session: EditorSession;
@@ -25,6 +26,8 @@ interface Props {
   selected: string | null;
   onSeek(t: number): void;
   onPlay(): void;
+  /** Send a request to Ask (switches to the Ask tab and runs it). */
+  onAsk?(text: string): void;
 }
 
 export function Studio(p: Props) {
@@ -39,6 +42,7 @@ export function Studio(p: Props) {
         {(
           [
             ['ask', t('ai.tab.ask')],
+            ['blocks', 'Blocks'],
             ['find', t('ai.tab.find')],
             ['clips', 'Repurpose'],
             ['brand', 'Brand'],
@@ -56,6 +60,7 @@ export function Studio(p: Props) {
         <div hidden={p.tab !== 'ask'} className="col" style={{ gap: 12 }}>
           <Ask {...p} />
         </div>
+        {p.tab === 'blocks' && <Blocks onUse={(r) => p.onAsk?.(r)} disabled={p.session.store.doc.clips.length === 0} />}
         {p.tab === 'find' && <Find {...p} />}
         {p.tab === 'clips' && <Repurpose session={p.session} onSeek={p.onSeek} onPlay={p.onPlay} />}
         {p.tab === 'brand' && <BrandPanel session={p.session} />}

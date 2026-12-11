@@ -75,6 +75,16 @@
       "source": "/app/:path*",
       "destination": "/editor/:path*",
       "permanent": true
+    },
+    {
+      "source": "/studio",
+      "destination": "/editor/",
+      "permanent": false
+    },
+    {
+      "source": "/studio/:path*",
+      "destination": "/editor/",
+      "permanent": false
     }
   ]
 }

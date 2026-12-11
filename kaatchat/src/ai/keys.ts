@@ -54,6 +54,16 @@ export const keyStore = {
     }
   },
 
+  /** Browser only: whether the saved key is remembered across restarts (vs this session only). */
+  webRemembered(p: ProviderId): boolean {
+    if (desktop) return false;
+    try {
+      return localStorage.getItem(PREFIX + p) !== null;
+    } catch {
+      return false;
+    }
+  },
+
   /** Browser only — the desktop build never exposes keys to the page. */
   webKey(p: ProviderId): string | null {
     return desktop ? null : webGet(p);

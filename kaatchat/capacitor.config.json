@@ -1,0 +1,9 @@
+{
+  "appId": "com.asifkhan.kaatchat",
+  "appName": "Kaatchat",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "always",
+    "limitsNavigationsToAppBoundDomains": true
+  }
+}

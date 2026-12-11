@@ -1,0 +1,61 @@
+# Kaatchat — status report (11 December 2026)
+
+One repository holds both the software and the website: the editor in `kaatchat/` (Vite + React + TypeScript), the marketing site in `kaatchat/site/` (static HTML/CSS/JS), the desktop shell in `kaatchat/desktop/` (Electron), and the cloud schema in `kaatchat/supabase/`. A single Vercel build (`scripts/build-site.sh`) publishes the website at `/` and the editor at `/editor` (`/studio` redirects there).
+
+## Phase 1 — cross-check
+
+### Completed and working (verified by tests)
+- **Editor in the browser:** import, measurement (loudness, silence, beats, framing), trim/split/reorder, multi-sequence, undo/redo and versions, transcripts (local Whisper or .srt/.vtt), transcript-based cutting, filler-word and silence removal, captions in five styles with word highlight, music with ducking, motion text/shapes/logos, transitions and looks, brand kit, MP4/WebM export at every aspect with real progress, IndexedDB autosave and crash recovery.
+- **AI:** built-in offline commands; Gemini, OpenAI, Claude and local AI with your own key; a one-minute key setup ("Give Ask a real AI brain").
+- **Studio (motion graphics, `#/studio` in the editor):** keyframes, timeline, review links with timestamped comments, Hindi/Hinglish, cloud projects (Supabase with row-level security).
+- **Desktop:** Electron app for Windows and macOS; installers on GitHub Releases (2.0.0-alpha.5) with SHA-256 checksums; the website links them.
+- **Website:** responsive, self-contained, no external requests; downloads read from `release.json`.
+
+### Partial
+- **Share for review in the main editor:** review links exist in Studio (motion graphics) only, not in the video editor.
+- **iOS export:** editing works in Safari; exporting depends on WebCodecs in the iOS version.
+- **Overlapping clips of the same video** share one decoder (wrong frame when they play at the same moment).
+
+### Broken (found and fixed in this round)
+- **"Add a title…" with a capital letter did nothing** in the built-in engine, and "a kinetic/lower third title" was not understood. Fixed, with tests.
+
+### Desktop-only code that could leak into the browser
+None. Platform code sits behind `src/platform/desktop.ts` (the adapter: keys, files, updates), which is `null` on the web; Electron APIs reach the page only through `desktop/preload.cjs`. The web bundle contains no `fs`, `child_process` or `ipcRenderer`. Media decode and encode use WebCodecs (Mediabunny) in both builds.
+
+### Missing to ship
+- **kaatchat-website.vercel.app** still serves the 30 September upload: `/editor` there returns 404. Either connect that project to this repository (Root Directory `kaatchat`) or move the domain to **asifkhan1308-kaatchat**, which already serves the full site and editor.
+- **Supabase → Authentication → URL Configuration:** Site URL and Redirect URLs for `/editor/` (see `docs/CLOUD.md`).
+- **Code signing:** Windows (Authenticode) and Apple notarisation, both paid.
+- **Native iOS build:** needs a Mac with Xcode and an Apple Developer account (`docs/IOS.md`).
+
+## Phases 2–4 — what changed in this round
+
+| Area | Change | Files |
+| --- | --- | --- |
+| Website | Dark, high-contrast design; hero "Use it in your browser, or download the app." with **Launch Studio in Browser**, **Download for Windows**, **Get on iOS**; "Open this editor in your browser" on the product shot; **Browser or app?** comparison; **iPhone & iPad** install steps; **FAQ**; new nav. Existing sections and anchors (`#top`, `#features`, `#privacy`, `#download`) kept. | `site/index.html`, `site/site.css` |
+| Routing | `/studio` and `/studio/*` → `/editor/`; `/editor` → `/editor/`; old `/app` paths redirect. Hash routing inside the editor, so a refresh never 404s. | `vercel.json`, `site/vercel.json` |
+| Point / comment on the preview | **Comment** toggle on the preview: click a spot to pin a note at that moment; notes are listed with their timecodes; **Ask AI to do this** sends the note to Ask with where and when ("… (at 00:00:04:12, the top left of the frame)"). Kept per project in the browser. | `src/ui/PreviewNotes.tsx`, `src/ui/Editor.tsx`, `src/styles.css` |
+| Blocks registry | New **Blocks** tab: 31 searchable ready-made blocks (transitions, looks, titles, captions, audio, clean-up, format). Each goes through Ask, so it is previewed and is one undo; titles ask for their text. A unit test proves every block plans valid commands with the built-in engine. | `src/ui/Blocks.tsx`, `src/ui/Studio.tsx`, `tests/unit/blocks.test.ts` |
+| iOS | Installable from Safari: `apple-mobile-web-app-capable`, status-bar style, `apple-touch-icon` (180 px PNG), PNG manifest icons (192, 512, maskable), `viewport-fit=cover`, safe-area padding. Capacitor config (`com.asifkhan.kaatchat`) and Xcode steps. | `index.html`, `public/manifest.webmanifest`, `public/icon-*.png`, `src/styles.css`, `capacitor.config.json`, `docs/IOS.md` |
+| Polish | Tabular numerals for timecodes and counters. | `src/styles.css`, `site/site.css` |
+| AI key safety | A rejected replacement no longer turns a session-only key into a remembered one; on desktop an existing keychain key is never overwritten by an untested one. | `src/ai/keys.ts`, `src/ui/ConnectAI.tsx` |
+| Docs | Supabase redirect URLs for `/editor/`. | `docs/CLOUD.md` |
+
+## Phase 5 — verification (all exit code 0)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Types | `npx tsc -b` | no errors |
+| Lint | `npm run lint` | 0 errors (2 existing warnings in the older Motion Design module) |
+| Unit | `npm test` | 310 passed, 1 skipped |
+| End-to-end | `npx playwright test` | 78 passed, 3 skipped (by design), 0 failed |
+| Desktop policy | `cd desktop && npm test` | 11 passed |
+| Website + editor build | `sh scripts/build-site.sh` | site at `/`, editor at `/editor/`; no page errors; no horizontal overflow at 390 and 1440 px |
+
+Not verified here: real iPhones and Safari, the Windows installer on a real machine, and Lighthouse scores.
+
+## Not done, on purpose
+
+- **Full HyperFrames-style rebuild of the editor layout.** The editor already has the agent panel beside the live preview, a floating top bar (name, undo/redo, Ask, export), aspect switching and a bottom timeline. Rebuilding it would risk the 78 passing workflows. This round added the missing workflows (point/comment, blocks) inside the existing layout.
+- **Next.js migration.** The site is static and the editor is a Vite SPA; mounting the editor at `/editor` from the same deployment achieves "no iframe, same site" without a framework change.
+- **Share-for-review in the video editor.** It needs either cloud media storage (Supabase Storage counts against the free plan) or links without the video. Proposed as the next step.
