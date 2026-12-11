@@ -470,3 +470,9 @@ label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; 
   .review-side { position: static; }
   .review-head { padding: 10px 16px; }
 }
+
+/* One editor, two workspaces: the Video | Motion switch in both top bars. */
+.ws-switch { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); flex: none; }
+.ws-tab { padding: 3px 10px; border-radius: var(--r-sm); font-size: 12px; font-weight: 600; color: var(--text-2); text-decoration: none; }
+.ws-tab:hover { color: var(--text); text-decoration: none; }
+.ws-tab[aria-current='page'] { background: var(--surface-1); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }

@@ -21,7 +21,7 @@ import './MotionLabV1.css';
  * Canvas + Timeline + Inspector workspace, every property on every layer
  * can be keyframed via the generic AnimatedProperty system.
  */
-export default function MotionLabV1({ feedback }: { feedback?: string } = {}) {
+export default function MotionLabV1({ feedback, videoProjectId }: { feedback?: string; videoProjectId?: string } = {}) {
   const [showExport, setShowExport] = useState(false);
   const [showGenerate, setShowGenerate] = useState(false);
   const [showShare, setShowShare] = useState(false);
@@ -201,7 +201,7 @@ export default function MotionLabV1({ feedback }: { feedback?: string } = {}) {
 
   return (
     <div className="motionlab-v1">
-      <V1TopBar onExport={() => setShowExport(true)} onShare={() => setShowShare(true)} onKeys={() => setShowKeys(true)} onCloud={() => setShowCloud(true)} />
+      <V1TopBar videoProjectId={videoProjectId} onExport={() => setShowExport(true)} onShare={() => setShowShare(true)} onKeys={() => setShowKeys(true)} onCloud={() => setShowCloud(true)} />
       {cloud.remote && (
         <div className="v1-banner" role="status">
           <span>{cloud.remote.by} saved a newer version while you were editing.</span>

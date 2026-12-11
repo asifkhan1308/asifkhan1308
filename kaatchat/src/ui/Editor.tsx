@@ -12,6 +12,7 @@ import { t, tFiles } from '../i18n';
 import { pendingImport } from './pending';
 import { Timeline } from './Timeline';
 import { MediaPanel } from './MediaPanel';
+import { WorkspaceSwitch } from './Workspace';
 import { PreviewNotes, addNotes, migrateNotes, type PreviewNote } from './PreviewNotes';
 import { ShareDialog, FeedbackDialog, type ImportedFeedback } from './ShareReview';
 import { decodeFeedback, shareHistory, staleness } from '../engine/review';
@@ -362,6 +363,7 @@ function EditorView({ session, feedback, onFeedbackSeen }: { session: EditorSess
           <Icon name="menu" />
         </button>
         <Brand />
+        <WorkspaceSwitch current="video" projectId={store.project.id} />
         <input
           className="name"
           aria-label="Project name"
