@@ -13,6 +13,7 @@ import { pendingImport } from './pending';
 import { Timeline } from './Timeline';
 import { MediaPanel } from './MediaPanel';
 import { WorkspaceSwitch } from './Workspace';
+import { HyperFramesDialog } from './HyperFrames';
 import { PreviewNotes, addNotes, migrateNotes, type PreviewNote } from './PreviewNotes';
 import { ShareDialog, FeedbackDialog, type ImportedFeedback } from './ShareReview';
 import { decodeFeedback, shareHistory, staleness } from '../engine/review';
@@ -185,6 +186,7 @@ function EditorView({ session, feedback, onFeedbackSeen }: { session: EditorSess
   const viewerRef = useRef<HTMLDivElement>(null);
   const [showExport, setShowExport] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [showHf, setShowHf] = useState(false);
   const [showJobs, setShowJobs] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
@@ -415,6 +417,9 @@ function EditorView({ session, feedback, onFeedbackSeen }: { session: EditorSess
         <button className="btn ghost icon drawer-toggle right" aria-label={t('ai.studio')} onClick={() => setRightOpen((v) => !v)}>
           <Icon name="spark" />
         </button>
+        <button className="btn ghost" onClick={() => setShowHf(true)} title={t('hf.button.title')}>
+          <Icon name="code" /> <span className="label">HyperFrames</span>
+        </button>
         <button className="btn ghost" onClick={() => setShowShare(true)} disabled={doc.clips.length === 0} title={t('share.title')}>
           <Icon name="link" /> <span className="label">{t('share.button')}</span>
         </button>
@@ -526,6 +531,7 @@ function EditorView({ session, feedback, onFeedbackSeen }: { session: EditorSess
 
       {showJobs && <JobsPanel queue={session.jobs} onClose={() => setShowJobs(false)} />}
       {showExport && <ExportDialog session={session} onClose={() => setShowExport(false)} />}
+      {showHf && <HyperFramesDialog session={session} onClose={() => setShowHf(false)} />}
       {showShare && <ShareDialog session={session} onClose={() => setShowShare(false)} />}
       {feedback && (
         <FeedbackDialog
