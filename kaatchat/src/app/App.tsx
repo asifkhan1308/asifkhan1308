@@ -11,13 +11,17 @@ const Privacy = lazy(() => import('../ui/Privacy').then((m) => ({ default: m.Pri
 const MotionLab = lazy(() => import('../features/motionlab/MotionLabFeature'));
 const MotionLabV1 = lazy(() => import('../features/motionlab-v1/MotionLabV1'));
 const ReviewPage = lazy(() => import('../features/motionlab-v1/review/ReviewPage'));
+const EditReview = lazy(() => import('../ui/EditReview'));
 
-type Route = { name: 'home' } | { name: 'editor'; id: string } | { name: 'settings' } | { name: 'privacy' } | { name: 'motionlab' } | { name: 'motionlab-v1'; feedback?: string } | { name: 'review'; code: string };
+type Route = { name: 'home' } | { name: 'editor'; id: string; feedback?: string } | { name: 'settings' } | { name: 'privacy' } | { name: 'motionlab' } | { name: 'motionlab-v1'; feedback?: string } | { name: 'review'; code: string } | { name: 'edit-review'; code: string };
 
 function parse(hash: string): Route {
   const h = hash.replace(/^#/, '');
   const m = /^\/p\/([A-Za-z0-9_-]{1,64})$/.exec(h);
   if (m) return { name: 'editor', id: m[1] };
+  // Video-editor review feedback: the reviewer's comments, back to the project.
+  const ef = /^\/p\/([A-Za-z0-9_-]{1,64})\/feedback\/([A-Za-z0-9._%-]+)$/.exec(h);
+  if (ef) return { name: 'editor', id: ef[1], feedback: ef[2] };
   if (h === '/settings') return { name: 'settings' };
   if (h === '/privacy') return { name: 'privacy' };
   if (h === '/motionlab') return { name: 'motionlab' };
@@ -26,7 +30,8 @@ function parse(hash: string): Route {
   const fb = /^\/studio\/feedback\/([A-Za-z0-9._%-]+)$/.exec(h);
   if (fb) return { name: 'motionlab-v1', feedback: fb[1] };
   const rv = /^\/review\/([A-Za-z0-9._%-]+)$/.exec(h);
-  if (rv) return { name: 'review', code: rv[1] };
+  // "k1." codes are video-editor edits; the rest are MOTIONLAB Studio projects.
+  if (rv) return rv[1].startsWith('k') ? { name: 'edit-review', code: rv[1] } : { name: 'review', code: rv[1] };
   return { name: 'home' };
 }
 
@@ -52,12 +57,13 @@ export function App() {
     <>
       <Suspense fallback={<div className="page" aria-busy="true" />}>
         {route.name === 'home' && <Home />}
-        {route.name === 'editor' && <Editor key={route.id} projectId={route.id} />}
+        {route.name === 'editor' && <Editor key={route.id + (route.feedback ?? '')} projectId={route.id} feedback={route.feedback} />}
         {route.name === 'settings' && <Settings />}
         {route.name === 'privacy' && <Privacy />}
         {route.name === 'motionlab' && <MotionLab />}
         {route.name === 'motionlab-v1' && <MotionLabV1 feedback={route.feedback} />}
         {route.name === 'review' && <ReviewPage key={route.code} code={route.code} />}
+        {route.name === 'edit-review' && <EditReview key={route.code} code={route.code} />}
       </Suspense>
       <Toasts />
     </>

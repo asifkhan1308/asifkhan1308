@@ -427,3 +427,46 @@ label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; 
 .note-draft .input { width: 220px; }
 .note-list { position: absolute; z-index: 4; right: 12px; top: 12px; max-width: 260px; max-height: 50%; overflow: auto; list-style: none; margin: 0; padding: 6px; display: flex; flex-direction: column; gap: 2px; border-radius: var(--r-md); background: var(--surface-1); color: var(--text); border: 1px solid var(--line); }
 .note-list li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+
+/* Share for review (video editor): the share dialog, imported feedback, and
+   the reviewer page. The link carries the edit, not the footage. */
+.feedback-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.feedback-list li { display: flex; align-items: baseline; gap: 8px; }
+.review { background: var(--bg); color: var(--text); }
+.review-head { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--surface-1); flex-wrap: wrap; }
+.review-title { margin: 0; font-size: 15px; font-weight: 600; min-width: 0; flex: 1; }
+.review-error-title { margin: 8px 0 0; font-size: 20px; }
+.review-stale { margin: 12px 20px 0; display: flex; align-items: center; gap: 6px; }
+.review-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; padding: 16px 20px 48px; align-items: start; }
+.review-stage { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.review-frame { position: relative; width: 100%; max-height: 62vh; margin: 0 auto; background: var(--stage); border-radius: var(--r-lg); overflow: hidden; cursor: crosshair; color: #FFFFFF;
+  background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.04) 0 12px, transparent 12px 24px), var(--stage); }
+.review-frame:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+.review-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; color: rgba(255,255,255,.7); pointer-events: none; }
+.review-title-ov { position: absolute; transform: translate(-50%, -50%); max-width: 80%; padding: 4px 10px; font-weight: 700; font-size: clamp(14px, 2.4vw, 28px); text-align: center; color: #FFFFFF; background: rgba(0,0,0,.35); border-radius: var(--r-sm); pointer-events: none; }
+.review-caption { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); max-width: 86%; padding: 4px 10px; font-size: clamp(12px, 1.8vw, 20px); text-align: center; background: rgba(0,0,0,.6); color: #FFFFFF; border-radius: var(--r-sm); pointer-events: none; }
+.review-pin { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
+.review-spot { background: #111111; color: #FFFFFF; box-shadow: 0 0 0 2px #FFFFFF; }
+.review-controls { display: flex; align-items: center; gap: 10px; }
+.review-scrub { flex: 1; accent-color: var(--accent); }
+.review-tl { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-md); }
+.review-track { display: flex; align-items: center; gap: 8px; height: 26px; }
+.review-track-label { width: 56px; flex: none; }
+.review-lane { position: relative; flex: 1; height: 100%; background: var(--surface-2); border-radius: var(--r-xs); }
+.review-block { position: absolute; top: 2px; bottom: 2px; padding: 0 6px; display: flex; align-items: center; min-width: 3px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-xs); background: var(--surface-1); color: var(--text); cursor: pointer; }
+.review-block.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.review-marker { position: absolute; top: 4px; bottom: 4px; width: 8px; margin-left: -4px; padding: 0; border: 0; border-radius: 4px; background: var(--accent); cursor: pointer; }
+.review-playhead { position: absolute; top: 4px; bottom: 4px; width: 2px; margin-left: -1px; background: var(--danger); pointer-events: none; }
+.review-transcript h2, .review-side h2 { margin: 0; }
+.review-transcript ol, .review-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.review-transcript ol { max-height: 260px; overflow: auto; }
+.review-transcript li, .review-list li { display: flex; align-items: baseline; gap: 6px; padding: 2px 4px; border-radius: var(--r-xs); }
+.review-transcript li.on { background: var(--accent-wash); }
+.review-list li .small { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.review-side { position: sticky; top: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.linkish { border: 0; padding: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+@media (max-width: 860px) {
+  .review-main { grid-template-columns: 1fr; padding: 12px 16px 40px; }
+  .review-side { position: static; }
+  .review-head { padding: 10px 16px; }
+}

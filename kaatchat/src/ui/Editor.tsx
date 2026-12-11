@@ -12,7 +12,9 @@ import { t, tFiles } from '../i18n';
 import { pendingImport } from './pending';
 import { Timeline } from './Timeline';
 import { MediaPanel } from './MediaPanel';
-import { PreviewNotes } from './PreviewNotes';
+import { PreviewNotes, addNotes, migrateNotes, type PreviewNote } from './PreviewNotes';
+import { ShareDialog, FeedbackDialog, type ImportedFeedback } from './ShareReview';
+import { decodeFeedback, shareHistory, staleness } from '../engine/review';
 import { Studio, type StudioTab } from './Studio';
 import { ExportDialog } from './ExportDialog';
 import { JobsPanel, useJobs } from './Jobs';
@@ -23,8 +25,42 @@ type Loaded =
   | { state: 'recover'; saved: import('../engine/types').ProjectDoc | null; auto: import('../engine/types').ProjectDoc; autoAt: number }
   | { state: 'ready'; session: EditorSession };
 
-export function Editor({ projectId }: { projectId: string }) {
+/**
+ * A reviewer's feedback link: add its comments to this project's preview
+ * notes (before the preview mounts, so they show at once).
+ */
+async function importFeedback(code: string, projectId: string, projectName: string | null, currentRev: number | null): Promise<ImportedFeedback | null> {
+  try {
+    const f = await decodeFeedback(code);
+    if (f.projectId !== projectId || projectName === null) {
+      toast(t('share.feedbackOther', { name: f.projectName || 'another project' }), 'err', undefined, { sticky: true });
+      return null;
+    }
+    const notes: PreviewNote[] = f.comments.map((c) => ({
+      id: `r_${c.id}`,
+      t: c.t,
+      x: c.x ?? 0.5,
+      y: c.y ?? 0.5,
+      ...(c.x === undefined ? { noSpot: true } : {}),
+      text: c.text,
+      author: c.author,
+    }));
+    const added = addNotes(projectId, notes);
+    const st = staleness({ rev: f.rev, n: f.n }, currentRev, shareHistory(projectId));
+    const who = [...new Set(f.comments.map((c) => c.author))].join(', ') || 'a reviewer';
+    return { who, added, notes, ...(st.stale ? { staleN: f.n } : {}) };
+  } catch (e) {
+    toast(e instanceof Error ? e.message : String(e), 'err', undefined, { sticky: true });
+    return null;
+  } finally {
+    // Don't import again on reload; the comments are kept with the project now.
+    history.replaceState(null, '', `#/p/${projectId}`);
+  }
+}
+
+export function Editor({ projectId, feedback }: { projectId: string; feedback?: string }) {
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
+  const [fb, setFb] = useState<ImportedFeedback | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,6 +69,12 @@ export function Editor({ projectId }: { projectId: string }) {
       try {
         const { saved, autosave } = await loadProject(projectId);
         if (cancelled) return;
+        if (feedback) {
+          const doc = autosave && (!saved || autosave.savedAt > saved.savedAt) ? autosave.doc : saved?.doc;
+          const r = await importFeedback(feedback, projectId, doc?.name ?? null, doc?.updatedAt ?? null);
+          if (cancelled) return;
+          setFb(r);
+        }
         if (autosave && (!saved || autosave.savedAt > saved.savedAt)) {
           setLoaded({ state: 'recover', saved: saved?.doc ?? null, auto: autosave.doc, autoAt: autosave.savedAt });
           return;
@@ -51,6 +93,8 @@ export function Editor({ projectId }: { projectId: string }) {
       cancelled = true;
       session?.dispose();
     };
+    // The feedback code is read once, when the project opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
   if (loaded.state === 'loading')
@@ -113,7 +157,7 @@ export function Editor({ projectId }: { projectId: string }) {
         </p>
       </Dialog>
     );
-  return <EditorView session={loaded.session} />;
+  return <EditorView session={loaded.session} feedback={fb} onFeedbackSeen={() => setFb(null)} />;
 }
 
 function relative(at: number) {
@@ -124,12 +168,13 @@ function relative(at: number) {
   return `${Math.round(s / 86400)} days ago`;
 }
 
-function EditorView({ session }: { session: EditorSession }) {
+function EditorView({ session, feedback, onFeedbackSeen }: { session: EditorSession; feedback: ImportedFeedback | null; onFeedbackSeen: () => void }) {
   const { store } = session;
   useStoreVersion(session);
   const doc = store.doc;
   const index = store.index;
   const player = useMemo(() => new Player(store.doc, store.index), [store]);
+  useState(() => migrateNotes(store.project.id, store.project.sequences.map((q) => q.id)));
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -138,6 +183,7 @@ function EditorView({ session }: { session: EditorSession }) {
   const [commenting, setCommenting] = useState(false);
   const viewerRef = useRef<HTMLDivElement>(null);
   const [showExport, setShowExport] = useState(false);
+  const [showShare, setShowShare] = useState(false);
   const [showJobs, setShowJobs] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
@@ -367,6 +413,9 @@ function EditorView({ session }: { session: EditorSession }) {
         <button className="btn ghost icon drawer-toggle right" aria-label={t('ai.studio')} onClick={() => setRightOpen((v) => !v)}>
           <Icon name="spark" />
         </button>
+        <button className="btn ghost" onClick={() => setShowShare(true)} disabled={doc.clips.length === 0} title={t('share.title')}>
+          <Icon name="link" /> <span className="label">{t('share.button')}</span>
+        </button>
         <button className="btn primary" onClick={() => setShowExport(true)} disabled={doc.clips.length === 0}>
           <Icon name="download" /> <span className="label">{t('editor.export')}</span>
         </button>
@@ -390,7 +439,7 @@ function EditorView({ session }: { session: EditorSession }) {
           )}
           {doc.clips.length > 0 && (
             <PreviewNotes
-              projectId={doc.id}
+              projectId={store.project.id}
               viewer={viewerRef}
               time={time}
               fps={doc.fps}
@@ -475,6 +524,19 @@ function EditorView({ session }: { session: EditorSession }) {
 
       {showJobs && <JobsPanel queue={session.jobs} onClose={() => setShowJobs(false)} />}
       {showExport && <ExportDialog session={session} onClose={() => setShowExport(false)} />}
+      {showShare && <ShareDialog session={session} onClose={() => setShowShare(false)} />}
+      {feedback && (
+        <FeedbackDialog
+          fb={feedback}
+          fps={doc.fps}
+          onSeek={(s) => player.seek(s)}
+          onShow={() => {
+            setCommenting(true);
+            onFeedbackSeen();
+          }}
+          onClose={onFeedbackSeen}
+        />
+      )}
       <input
         ref={fileRef}
         type="file"
