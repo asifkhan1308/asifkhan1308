@@ -525,7 +525,7 @@ function EditorView({ session, feedback, onFeedbackSeen }: { session: EditorSess
       />
 
       {showJobs && <JobsPanel queue={session.jobs} onClose={() => setShowJobs(false)} />}
-      {showExport && <ExportDialog session={session} onClose={() => setShowExport(false)} />}
+      {showExport && <ExportDialog session={session} time={time} onClose={() => setShowExport(false)} />}
       {showShare && <ShareDialog session={session} onClose={() => setShowShare(false)} />}
       {feedback && (
         <FeedbackDialog

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { EditorSession } from '../app/session';
-import { EXPORT_PRESETS, exportProject, projectExportSize, type ExportOptions, type ExportResult, type Quality } from '../engine/export';
+import { EXPORT_PRESETS, exportProject, projectExportSize, type ExportOptions, type ExportResult } from '../engine/export';
+import { CONTAINERS, DEFAULT_OUTPUT, OUTPUT_PRESETS, applyPreset, bitrateForSize, estimateBytes, type CodecChoice, type Container, type OutputSettings, type Quality } from '../engine/encode';
 import { sequenceDuration } from '../engine/timeline';
 import { toView } from '../engine/project';
 import type { EditView } from '../engine/types';
@@ -10,14 +11,21 @@ import { t } from '../i18n';
 
 type PresetId = 'project' | 'custom' | string;
 
-export function ExportDialog({ session, onClose }: { session: EditorSession; onClose(): void }) {
+export function ExportDialog({ session, onClose, time = 0 }: { session: EditorSession; onClose(): void; time?: number }) {
   const { store } = session;
   const doc = store.doc;
   const proj = projectExportSize(doc);
   const [preset, setPreset] = useState<PresetId>('project');
   const [custom, setCustom] = useState(proj);
-  const [format, setFormat] = useState<'mp4' | 'webm'>('mp4');
-  const [quality, setQuality] = useState<Quality>('high');
+  const [out, setOut] = useState<OutputSettings>(DEFAULT_OUTPUT);
+  const [outPreset, setOutPreset] = useState<string | null>(null);
+  const set = (p: Partial<OutputSettings>) => {
+    setOut((o) => ({ ...o, ...p }));
+    setOutPreset(null);
+  };
+  const info = CONTAINERS[out.container];
+  const format = out.container;
+  const quality: Quality = out.rate.mode === 'quality' ? out.rate.quality : 'high';
   const [fps, setFps] = useState<number>(doc.fps);
   const [framing, setFraming] = useState<ExportOptions['framing']>('project');
   const [captions, setCaptions] = useState(doc.captions.enabled);
@@ -51,7 +59,7 @@ export function ExportDialog({ session, onClose }: { session: EditorSession; onC
       if (v.clips.length === 0) continue;
       // "Project" size follows each sequence's own shape.
       const sz = preset === 'project' ? projectExportSize(v) : size;
-      const opts: ExportOptions = { width: sz.width, height: sz.height, fps, format, quality, framing, captions };
+      const opts: ExportOptions = { width: sz.width, height: sz.height, fps, output: out, framing, captions, stillAt: time };
       const { id } = session.jobs.add(`Export “${v.name}” ${sz.width}×${sz.height} ${format.toUpperCase()}`, 'export', async (ctl) => {
         try {
           const r = await exportProject(v, idx, opts, ctl);
@@ -67,6 +75,23 @@ export function ExportDialog({ session, onClose }: { session: EditorSession; onC
   };
 
   const running = mine.some((j) => j.state === 'running' || j.state === 'queued');
+  const seconds = sequenceDuration(doc.clips);
+  const est = estimateBytes(out, seconds, size.width, size.height, fps);
+  const sizeCheck = out.rate.mode === 'size' ? bitrateForSize(out.rate.mb, seconds * Math.max(1, out.repeat), out.audioKbps, out.audio && info.audio) : null;
+  const pickPreset = (id: string) => {
+    const p = OUTPUT_PRESETS.find((x) => x.id === id)!;
+    setOut(applyPreset(p));
+    setOutPreset(id);
+    if (p.fps) setFps(p.fps);
+    if (p.maxSide && preset === 'project') {
+      const k = Math.min(1, p.maxSide / Math.max(proj.width, proj.height));
+      if (k < 1) {
+        setPreset('custom');
+        setCustom({ width: Math.round((proj.width * k) / 2) * 2, height: Math.round((proj.height * k) / 2) * 2 });
+      }
+    }
+  };
+  const isStill = !info.video;
   const groups = ['Instagram', 'YouTube', 'TikTok'] as const;
 
   return (
@@ -85,7 +110,7 @@ export function ExportDialog({ session, onClose }: { session: EditorSession; onC
               Close
             </button>
             <button className="btn primary" onClick={start} disabled={doc.clips.length === 0}>
-              <Icon name="download" /> {scope === 'all' ? `Export ${seqCount} sequences` : `Export ${fmtTime(sequenceDuration(doc.clips))}`}
+              <Icon name="download" /> {scope === 'all' ? `Export ${seqCount} sequences` : isStill ? `Export frame at ${fmtTime(time)}` : `Export ${fmtTime(sequenceDuration(doc.clips) * Math.max(1, out.repeat))}`}
             </button>
           </>
         )
@@ -101,6 +126,21 @@ export function ExportDialog({ session, onClose }: { session: EditorSession; onC
           </button>
         </div>
       )}
+      <div className="col">
+        <span className="muted small">{t('export.presets')}</span>
+        {(['General', 'Small files', 'Web', 'Motion graphics', 'Stills'] as const).map((g) => (
+          <div key={g} className="row" style={{ flexWrap: 'wrap', gap: 6 }} role="group" aria-label={g}>
+            <span className="faint small" style={{ width: 110 }}>
+              {g}
+            </span>
+            {OUTPUT_PRESETS.filter((p) => p.group === g).map((p) => (
+              <button key={p.id} className="chip" aria-pressed={outPreset === p.id} onClick={() => pickPreset(p.id)} title={p.hint}>
+                {p.label}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
       <div className="col">
         <span className="muted small">{t('export.size')}</span>
         <div className="suggest">
@@ -145,19 +185,83 @@ export function ExportDialog({ session, onClose }: { session: EditorSession; onC
       <div className="row" style={{ flexWrap: 'wrap', gap: 12 }}>
         <label className="field">
           {t('export.format')}
-          <select className="select" value={format} onChange={(e) => setFormat(e.target.value as 'mp4' | 'webm')}>
-            <option value="mp4">MP4 (H.264 / AAC where available)</option>
-            <option value="webm">WebM (VP9 / Opus)</option>
+          <select className="select" value={format} onChange={(e) => set({ container: e.target.value as Container, codec: 'auto' })}>
+            {(Object.keys(CONTAINERS) as Container[]).map((c) => (
+              <option key={c} value={c}>
+                {CONTAINERS[c].label}
+              </option>
+            ))}
           </select>
         </label>
-        <label className="field">
-          {t('export.quality')}
-          <select className="select" value={quality} onChange={(e) => setQuality(e.target.value as Quality)}>
-            <option value="standard">{t('export.q.standard')}</option>
-            <option value="high">{t('export.q.high')}</option>
-            <option value="max">{t('export.q.max')}</option>
-          </select>
-        </label>
+        {info.video && info.codecs.length > 1 && (
+          <label className="field">
+            {t('export.codec')}
+            <select className="select" value={out.codec} onChange={(e) => set({ codec: e.target.value as CodecChoice })}>
+              {info.codecs.map((c) => (
+                <option key={c} value={c}>
+                  {c === 'auto' ? 'Auto (best this device can encode)' : codecName(c)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {info.video && !['gif', 'png-seq'].includes(format) && (
+          <label className="field">
+            {t('export.rate')}
+            <select
+              className="select"
+              value={out.rate.mode}
+              onChange={(e) => {
+                const m = e.target.value as OutputSettings['rate']['mode'];
+                set({ rate: m === 'quality' ? { mode: 'quality', quality: 'high' } : m === 'size' ? { mode: 'size', mb: 10 } : { mode: 'bitrate', kbps: 8000 } });
+              }}
+            >
+              <option value="quality">{t('export.rate.quality')}</option>
+              <option value="size">{t('export.rate.size')}</option>
+              <option value="bitrate">{t('export.rate.bitrate')}</option>
+            </select>
+          </label>
+        )}
+        {info.video && out.rate.mode === 'quality' && !['gif', 'png-seq'].includes(format) && (
+          <label className="field">
+            {t('export.quality')}
+            <select className="select" value={quality} onChange={(e) => set({ rate: { mode: 'quality', quality: e.target.value as Quality } })}>
+              <option value="standard">{t('export.q.standard')}</option>
+              <option value="high">{t('export.q.high')}</option>
+              <option value="max">{t('export.q.max')}</option>
+            </select>
+          </label>
+        )}
+        {out.rate.mode === 'size' && info.video && !['gif', 'png-seq'].includes(format) && (
+          <label className="field">
+            {t('export.targetMb')}
+            <input className="input mono" type="number" min={0.5} max={4000} step={0.5} value={out.rate.mb} onChange={(e) => set({ rate: { mode: 'size', mb: Math.max(0.5, +e.target.value || 1) } })} />
+          </label>
+        )}
+        {out.rate.mode === 'bitrate' && info.video && !['gif', 'png-seq'].includes(format) && (
+          <label className="field">
+            {t('export.kbps')}
+            <input className="input mono" type="number" min={100} max={200000} step={100} value={out.rate.kbps} onChange={(e) => set({ rate: { mode: 'bitrate', kbps: Math.max(100, +e.target.value || 100) } })} />
+          </label>
+        )}
+        {format === 'gif' && (
+          <label className="field">
+            {t('export.gifSize')}
+            <select className="select" value={out.gifMaxSide} onChange={(e) => set({ gifMaxSide: +e.target.value })}>
+              {[320, 480, 640, 800, 1080].map((n) => (
+                <option key={n} value={n}>
+                  {n} px
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {format === 'jpg' && (
+          <label className="field">
+            {t('export.jpgQuality')}
+            <input className="input mono" type="number" min={10} max={100} value={Math.round(out.jpgQuality * 100)} onChange={(e) => set({ jpgQuality: Math.min(1, Math.max(0.1, (+e.target.value || 90) / 100)) })} />
+          </label>
+        )}
         <label className="field">
           {t('export.fps')}
           <select className="select" value={fps} onChange={(e) => setFps(+e.target.value)}>
@@ -182,6 +286,45 @@ export function ExportDialog({ session, onClose }: { session: EditorSession; onC
         Burn in captions {!doc.captions.enabled ? '(captions are off)' : !hasTranscript ? '(no transcript yet)' : `(${doc.captions.style})`}
       </label>
 
+      <div className="row" style={{ flexWrap: 'wrap', gap: 14 }}>
+        {info.audio && (
+          <label className="row small">
+            <input type="checkbox" className="check" checked={out.audio} onChange={(e) => set({ audio: e.target.checked })} />
+            {t('export.audio')}
+            {out.audio && (
+              <select className="select" aria-label={t('export.audioKbps')} value={out.audioKbps} onChange={(e) => set({ audioKbps: +e.target.value })} style={{ width: 'auto' }}>
+                {[96, 128, 160, 192, 256, 320].map((k) => (
+                  <option key={k} value={k}>
+                    {k} kb/s
+                  </option>
+                ))}
+              </select>
+            )}
+          </label>
+        )}
+        {info.video && (
+          <label className="row small">
+            {t('export.repeat')}
+            <input className="input mono" type="number" aria-label={t('export.repeat')} min={1} max={20} value={out.repeat} onChange={(e) => set({ repeat: Math.max(1, Math.min(20, Math.round(+e.target.value || 1))) })} style={{ width: 64 }} />
+          </label>
+        )}
+        {format === 'gif' && (
+          <label className="row small">
+            <input type="checkbox" className="check" checked={out.gifLoop} onChange={(e) => set({ gifLoop: e.target.checked })} />
+            {t('export.gifLoop')}
+          </label>
+        )}
+        {info.alpha && (
+          <label className="row small" title={t('export.alphaHint')}>
+            <input type="checkbox" className="check" checked={false} disabled />
+            {t('export.transparent')} <span className="faint">({t('export.alphaFootage')})</span>
+          </label>
+        )}
+      </div>
+      <p className="small" data-testid="export-estimate">
+        {isStill ? t('export.stillAt', { time: fmtTime(time, true, doc.fps) }) : est ? t('export.estimate', { size: fmtBytes(Math.round(est)) }) : ''}
+        {sizeCheck?.tooSmall ? ` ${t('export.tooSmall')}` : ''}
+      </p>
       <p className="faint small">{t('export.local')}</p>
 
       {mine.length > 1 && (

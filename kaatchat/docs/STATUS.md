@@ -61,3 +61,11 @@ Not verified here: real iPhones and Safari, the Windows installer on a real mach
 - **Full HyperFrames-style rebuild of the editor layout.** The editor already has the agent panel beside the live preview, a floating top bar (name, undo/redo, Ask, export), aspect switching and a bottom timeline. Rebuilding it would risk the 78 passing workflows. This round added the missing workflows (point/comment, blocks) inside the existing layout.
 - **Next.js migration.** The site is static and the editor is a Vite SPA; mounting the editor at `/editor` from the same deployment achieves "no iframe, same site" without a framework change.
 - **Footage in review links.** Videos stay on the device; review links carry the edit only. Showing footage would need cloud media storage.
+
+## Export overhaul (HandBrake-style output)
+
+- One encoder (`src/engine/encode.ts`) for MP4, MOV, WebM, GIF, PNG/JPG stills and PNG sequences (ZIP).
+- Presets: Fast/HQ 1080p, Super HQ 4K, Apple MOV, Discord 10 MB, WhatsApp 16 MB, Email 25 MB, Smallest (AV1), Web VP9, Looping GIF, Alpha WebM/PNG sequence, Loop 3×, PNG/JPG frame.
+- Rate control: quality, target size (two-pass-free bitrate from duration) or fixed bitrate; audio on/off and kb/s; repeat count; GIF loop.
+- Live size estimate. Transparency applies to motion graphics only; footage fills the frame, and the dialog says so.
+- Tests: `tests/unit/encode.test.ts`, `tests/e2e/export-formats.spec.ts`.
