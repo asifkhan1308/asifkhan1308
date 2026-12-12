@@ -12,8 +12,9 @@ const MotionLabV1 = lazy(() => import('../features/motionlab-v1/MotionLabV1'));
 const ReviewPage = lazy(() => import('../features/motionlab-v1/review/ReviewPage'));
 const EditReview = lazy(() => import('../ui/EditReview'));
 const MotionWorkspace = lazy(() => import('../ui/MotionWorkspace'));
+const HyperFramesWorkspace = lazy(() => import('../ui/HyperFramesWorkspace'));
 
-type Route = { name: 'home' } | { name: 'editor'; id: string; feedback?: string } | { name: 'settings' } | { name: 'privacy' } | { name: 'motion'; id: string } | { name: 'motionlab-v1'; feedback?: string } | { name: 'review'; code: string } | { name: 'edit-review'; code: string };
+type Route = { name: 'home' } | { name: 'editor'; id: string; feedback?: string } | { name: 'settings' } | { name: 'privacy' } | { name: 'motion'; id: string } | { name: 'hyperframes'; id: string } | { name: 'motionlab-v1'; feedback?: string } | { name: 'review'; code: string } | { name: 'edit-review'; code: string };
 
 function parse(hash: string): Route {
   const h = hash.replace(/^#/, '');
@@ -22,6 +23,9 @@ function parse(hash: string): Route {
   // The same project's Motion workspace (After Effects-style compositor).
   const mo = /^\/p\/([A-Za-z0-9_-]{1,64})\/motion$/.exec(h);
   if (mo) return { name: 'motion', id: mo[1] };
+  // Text to animation (HyperFrames) for the same project.
+  const hf = /^\/p\/([A-Za-z0-9_-]{1,64})\/hyperframes$/.exec(h);
+  if (hf) return { name: 'hyperframes', id: hf[1] };
   // Video-editor review feedback: the reviewer's comments, back to the project.
   const ef = /^\/p\/([A-Za-z0-9_-]{1,64})\/feedback\/([A-Za-z0-9._%-]+)$/.exec(h);
   if (ef) return { name: 'editor', id: ef[1], feedback: ef[2] };
@@ -64,6 +68,7 @@ export function App() {
         {route.name === 'settings' && <Settings />}
         {route.name === 'privacy' && <Privacy />}
         {route.name === 'motion' && <MotionWorkspace key={route.id} projectId={route.id} />}
+        {route.name === 'hyperframes' && <HyperFramesWorkspace key={route.id} projectId={route.id} />}
         {route.name === 'motionlab-v1' && <MotionLabV1 feedback={route.feedback} />}
         {route.name === 'review' && <ReviewPage key={route.code} code={route.code} />}
         {route.name === 'edit-review' && <EditReview key={route.code} code={route.code} />}
