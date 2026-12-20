@@ -583,6 +583,26 @@ def clean_error(exc):
     return str(exc).replace(str(ROOT), "<Reel Desk folder>")[:600]
 
 
+def check_setup():
+    """Print a setup report for the launchers and support; exit code 1 when something required is missing."""
+    h = engine.health()
+    mark = lambda ok: "ok     " if ok else "MISSING"  # noqa: E731
+    print(f"Reel Desk {VERSION} setup check")
+    print(f"  {mark(sys.version_info >= (3, 10))} Python {sys.version.split()[0]} (3.10 or newer)")
+    print(f"  {mark(h['ffmpeg'])} ffmpeg   {h['version'] or ''}")
+    print(f"  {mark(h['ffprobe'])} ffprobe")
+    for key, what in (("libx264", "H.264 export (libx264)"), ("drawtext", "titles (drawtext)"),
+                      ("ass", "burned-in captions (libass)"), ("loudnorm", "even loudness (loudnorm)")):
+        print(f"  {mark(h[key])} {what}")
+    print(f"  {'ok     ' if transcribe.available() else 'off    '} optional local transcription (faster-whisper)")
+    for problem in h["problems"]:
+        print("Setup needed: " + problem)
+    ok = h["ok"] and sys.version_info >= (3, 10)
+    print("Ready." if ok else "Not ready yet: see the lines marked MISSING. README.md explains each fix.")
+    sys.stdout.flush()
+    raise SystemExit(0 if ok else 1)
+
+
 def main(argv=None):
     global WS, JOBS
     parser = argparse.ArgumentParser(description="Reel Desk local workspace")
@@ -590,7 +610,10 @@ def main(argv=None):
     parser.add_argument("--workspace", default=str(ROOT / "workspace"), help="Folder for imports, projects and exports")
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--verbose", action="store_true", help="Log every request")
+    parser.add_argument("--check", action="store_true", help="Check Python, FFmpeg and optional transcription, then exit")
     args = parser.parse_args(argv)
+    if args.check:
+        return check_setup()
     WS = Workspace(args.workspace)
     JOBS = Jobs()
     for doc_info in WS.projects():  # resume analysis interrupted by a previous shutdown

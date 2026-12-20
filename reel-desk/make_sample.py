@@ -81,14 +81,26 @@ def main(out):
         ff("-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "audio.wav", cwd=t)
         total = now
 
-        # Picture: a new scene roughly every 7 seconds, each a different generated pattern.
-        sources = ["testsrc2=s=1280x720:r=30", "gradients=s=1280x720:r=30:c0=0x1d2b53:c1=0xff7a3d:x0=0:y0=0:x1=1280:y1=720",
-                   "mandelbrot=s=1280x720:r=30", "smptehdbars=s=1280x720:r=30", "cellauto=s=1280x720:r=30:rule=110",
-                   "gradients=s=1280x720:r=30:c0=0x0b3d2e:c1=0xf2e8cf:x0=1280:y0=0:x1=0:y1=720", "life=s=1280x720:r=30:mold=10:ratio=0.4"]
-        seg = total / len(sources)
-        for i, src in enumerate(sources):
-            ff("-f", "lavfi", "-i", src, "-t", f"{seg:.3f}", "-vf", "format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", f"v{i}.mp4", cwd=t)
-        (t / "vlist.txt").write_text("".join(f"file 'v{i}.mp4'\n" for i in range(len(sources))))
+        # Picture: a new "slide" roughly every 6.5 seconds (animated gradient + chapter title), like a recorded talk.
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import engine  # for a system font that is known to exist
+        font = engine.system_font()
+        chapters = [("Reel Desk", "sample recording"), ("01", "Measure"), ("02", "Suggest"), ("03", "Refine"),
+                    ("04", "Frame"), ("05", "Caption"), ("06", "Export")]
+        colors = [("0x1d2b53", "0xff7a3d"), ("0x0b3d2e", "0x3fb68b"), ("0x2a1b3d", "0xd83f87"), ("0x102a43", "0x4098d7"),
+                  ("0x3d2b1f", "0xf0b429"), ("0x1f1f2e", "0x8e7cc3"), ("0x14213d", "0xfca311")]
+        seg = total / len(chapters)
+        for i, ((big, small), (c0, c1)) in enumerate(zip(chapters, colors)):
+            (t / f"big{i}.txt").write_text(big, encoding="utf-8")
+            (t / f"small{i}.txt").write_text(small, encoding="utf-8")
+            text = ""
+            if font:
+                f = str(font).replace("\\", "/").replace(":", "\\:")
+                text = (f",drawtext=fontfile='{f}':textfile=big{i}.txt:expansion=none:fontsize=150:fontcolor=white:x=(w-tw)/2:y=h/2-th"
+                        f",drawtext=fontfile='{f}':textfile=small{i}.txt:expansion=none:fontsize=54:fontcolor=white@0.85:x=(w-tw)/2:y=h/2+40")
+            ff("-f", "lavfi", "-i", f"gradients=s=1280x720:r=30:c0={c0}:c1={c1}:speed=0.015:seed={i + 3}", "-t", f"{seg:.3f}",
+               "-vf", "format=yuv420p" + text, "-c:v", "libx264", "-preset", "veryfast", f"v{i}.mp4", cwd=t)
+        (t / "vlist.txt").write_text("".join(f"file 'v{i}.mp4'\n" for i in range(len(chapters))))
         ff("-f", "concat", "-safe", "0", "-i", "vlist.txt", "-c", "copy", "video.mp4", cwd=t)
         ff("-i", "video.mp4", "-i", "audio.wav", "-t", f"{total:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart", str(out), cwd=t)

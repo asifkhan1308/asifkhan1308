@@ -74,7 +74,9 @@ async function boot() {
     if (hl.problems && hl.problems.length) {
       const s = $('setup'); s.hidden = false;
       s.replaceChildren(h('b', {text: 'Setup needed before exporting'}), h('ul', {}, hl.problems.map(p => h('li', {text: p}))),
-        h('small', {text: 'Fix this, then restart Reel Desk. The README has step-by-step instructions.'}));
+        h('small', {}, (navigator.userAgent.includes('Windows') ? 'Windows: close Reel Desk, double-click Install-FFmpeg.bat in the app folder (it asks first), then start Reel Desk again. ' :
+          navigator.userAgent.includes('Mac') ? 'macOS: run “brew install ffmpeg” in Terminal, then restart Reel Desk. ' : 'Install FFmpeg with your package manager, then restart Reel Desk. '),
+          h('a', {href: '/guide#trouble', target: '_blank', rel: 'noopener', text: 'Step-by-step help'})));
     }
   });
   await refreshState();

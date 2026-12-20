@@ -1,0 +1,42 @@
+ETERNLDRAFT REEL DESK — SOFTWARE LICENSE (DRAFT)
+
+[Draft for the seller. Have it reviewed by a lawyer in your jurisdiction before selling, and fill in the
+bracketed fields. This draft is not legal advice.]
+
+Copyright (c) 2026 [Seller legal name]. All rights reserved.
+
+1. Licence. When you buy Reel Desk, [Seller legal name] ("we") grants you a non-exclusive, non-transferable,
+   perpetual licence to install and use this version of Reel Desk ("the Software") on computers you own or
+   control, for personal or commercial work, by one person (one "seat"). Team licences cover the number of
+   seats stated on your receipt.
+
+2. Your content. Videos, transcripts, captions, logos, fonts and exports you create or process stay yours.
+   We claim no rights in them. The Software runs on your computer and does not send your media to us.
+
+3. You may modify the source code for your own use and keep backups. You may not sell, sublicense, rent,
+   publish, or redistribute the Software, modified or not, or offer it as a hosted service, without our
+   written permission.
+
+4. Third-party software. Python, FFmpeg, faster-whisper and speech models are separate products under their
+   own licences (see THIRD-PARTY.md). You install them yourself and must follow their terms. You are
+   responsible for having the rights to any media, fonts and logos you process.
+
+5. Updates and support. This purchase includes [the updates and support described on the product page].
+
+6. Refunds. [State your refund policy, for example: full refund within 14 days of purchase.]
+
+7. No warranty. The Software is provided "as is", without warranty of any kind, express or implied,
+   including merchantability, fitness for a particular purpose and non-infringement. Clip suggestions are
+   measurements and heuristics; review every export before publishing.
+
+8. Limitation of liability. To the extent the law allows, our total liability for any claim relating to the
+   Software is limited to the amount you paid for it, and we are not liable for indirect or consequential
+   loss, including lost data or profits. Nothing here limits liability that cannot be limited by law, or
+   your statutory consumer rights.
+
+9. Termination. This licence ends automatically if you break it. On termination, stop using the Software
+   and delete your copies. Sections 2, 4, 7 and 8 survive termination.
+
+10. Governing law. [Country/state], unless your local consumer law requires otherwise.
+
+Contact: [support email]

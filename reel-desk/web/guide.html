@@ -87,7 +87,7 @@ th{color:var(--dim);font-weight:600;font-size:13px}
 <li>burn captions into renders, save a sidecar <code>.srt</code> for each render, or both (Output tab).</li>
 </ul>
 <h3>Optional: transcribe on this computer</h3>
-<p>If you install the optional <code>faster-whisper</code> package (see <code>Enable-Transcription</code> in the app folder), a <b>Transcribe</b> box appears. Choose a model, download it once (this is the only time Reel Desk uses the internet, and only when you press the button), then transcribe. Transcription runs on the CPU; the <i>tiny</i> model is quickest, <i>small</i> is the most accurate of the three. Always read the result before burning it in.</p>
+<p>If you install the optional <code>faster-whisper</code> package (double-click <code>Enable-Transcription.bat</code>, or run <code>Enable-Transcription.sh</code> on macOS/Linux), a <b>Transcribe</b> box appears. Choose a model, download it once (this is the only time Reel Desk uses the internet, and only when you press the button), then transcribe. Transcription runs on the CPU; the <i>tiny</i> model is quickest, <i>small</i> is the most accurate of the three. Always read the result before burning it in.</p>
 
 <h2 id="output">6. Output settings</h2>
 <table>
@@ -132,7 +132,7 @@ th{color:var(--dim);font-weight:600;font-size:13px}
 
 <h2 id="trouble">11. Troubleshooting</h2>
 <h3>“FFmpeg was not found”</h3>
-<p>Reel Desk needs FFmpeg and FFprobe. On Windows, run <code>Install-FFmpeg.ps1</code> from the app folder (it uses winget and asks first), or install FFmpeg yourself and make sure <code>ffmpeg</code> works in a new terminal. On macOS: <code>brew install ffmpeg</code>. On Linux: your package manager, for example <code>sudo apt install ffmpeg</code>. Restart Reel Desk afterwards. If FFmpeg is somewhere unusual, set <code>FFMPEG</code> and <code>FFPROBE</code> to the full paths.</p>
+<p>Reel Desk needs FFmpeg and FFprobe. On Windows, double-click <code>Install-FFmpeg.bat</code> in the app folder (it uses winget and asks first), or install FFmpeg yourself and make sure <code>ffmpeg</code> works in a new terminal. On macOS: <code>brew install ffmpeg</code>. On Linux: your package manager, for example <code>sudo apt install ffmpeg</code>. Restart Reel Desk afterwards. If FFmpeg is somewhere unusual, set <code>FFMPEG</code> and <code>FFPROBE</code> to the full paths.</p>
 <h3>A video will not import</h3>
 <p>The message says why: no video stream, too short, damaged, or not enough disk space. Re-export damaged files from the original app, or remux them with <code>ffmpeg -i in.mov -c copy out.mp4</code>.</p>
 <h3>The preview does not play but renders work</h3>
