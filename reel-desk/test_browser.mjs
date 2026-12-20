@@ -22,6 +22,16 @@ execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size
   '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', src]);
 const SRT = '1\n00:00:02,200 --> 00:00:04,500\nFirst sentence, café style.\n\n2\n00:00:04,600 --> 00:00:06,900\nSecond sentence ends here.\n\n' +
   '3\n00:00:08,300 --> 00:00:10,600\nThird one — 三番目.\n\n4\n00:00:10,700 --> 00:00:13,800\nFourth and final line.\n';
+// Poll through page.evaluate (sent over DevTools, so the app's strict CSP stays on).
+// Newer Playwright builds run waitForFunction predicates with eval, which that CSP forbids.
+async function waitUntil(page, fn, arg = null, opts = {}) {
+  const timeout = opts.timeout ?? 30000, until = Date.now() + timeout;
+  for (;;) {
+    if (await page.evaluate(fn, arg).catch(() => false)) return;
+    if (Date.now() > until) throw new Error('timed out after ' + timeout + ' ms waiting for ' + fn);
+    await new Promise(r => setTimeout(r, 100));
+  }
+}
 const step = (s) => console.log('  ok  ' + s);
 
 async function start(ws, env = {}) {
@@ -74,7 +84,7 @@ try {
   await page.setInputFiles('#file', {name: 'Interview — résumé 東京.mp4', mimeType: 'video/mp4', buffer: fs.readFileSync(src)});
   await page.waitForSelector('#editor:not([hidden])');
   assert.equal(await page.inputValue('#pname'), 'Interview — résumé 東京');
-  await page.waitForFunction(() => /pauses/.test(document.getElementById('anaState').textContent), null, {timeout: 60000});
+  await waitUntil(page, () => /pauses/.test(document.getElementById('anaState').textContent), null, {timeout: 60000});
   step('import + background analysis');
 
   // 5. Browser seek and playback of the source.
@@ -91,7 +101,7 @@ try {
 
   // 6. Signal suggestions.
   await page.fill('#sTarget', '4'); await page.fill('#sCount', '2'); await page.click('#sGo');
-  await page.waitForFunction(() => document.querySelectorAll('.clip').length === 2);
+  await waitUntil(page, () => document.querySelectorAll('.clip').length === 2);
   assert.match(await page.textContent('.clip .reason'), /^Measured:/);
   step('signal suggestions with reasons');
   await shot(page, 'b1-suggest.png');
@@ -121,8 +131,8 @@ try {
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
   await page.evaluate(() => { document.getElementById('video').currentTime = 15; });
   const n0 = await page.locator('.clip').count();
-  await page.keyboard.press('n'); await page.waitForFunction(n => document.querySelectorAll('.clip').length === n + 1, n0);
-  await page.keyboard.press('Delete'); await page.waitForFunction(n => document.querySelectorAll('.clip').length === n, n0);
+  await page.keyboard.press('n'); await waitUntil(page, n => document.querySelectorAll('.clip').length === n + 1, n0);
+  await page.keyboard.press('Delete'); await waitUntil(page, n => document.querySelectorAll('.clip').length === n, n0);
   await page.keyboard.press('Shift+?'); await page.waitForSelector('#dlgKeys[open]'); await page.keyboard.press('Escape');
   await page.waitForSelector('#dlgKeys', {state: 'hidden'});
   step('shortcuts: N adds, Delete removes, ? shows the list');
@@ -130,17 +140,17 @@ try {
   // 10. Transcript: import, search, shift-select a passage into a clip.
   await page.click('#tab-transcript');
   await page.setInputFiles('#trFile', {name: 'talk.srt', mimeType: 'application/x-subrip', buffer: Buffer.from(SRT)});
-  await page.waitForFunction(() => document.querySelectorAll('.line').length === 4);
+  await waitUntil(page, () => document.querySelectorAll('.line').length === 4);
   await page.fill('#trSearch', 'café');
-  await page.waitForFunction(() => /1/.test(document.getElementById('trHits').textContent));
+  await waitUntil(page, () => /1/.test(document.getElementById('trHits').textContent));
   await page.fill('#trSearch', '');
-  await page.waitForFunction(() => document.querySelectorAll('.line').length === 4);
+  await waitUntil(page, () => document.querySelectorAll('.line').length === 4);
   const lines = page.locator('.line');
   await lines.nth(2).click(); await lines.nth(3).click({modifiers: ['Shift']});
   await page.waitForSelector('#trPickBar:not([hidden])');
   const n1 = await page.evaluate(() => S.clips.length);
   await page.click('#trMake');
-  await page.waitForFunction(n => S.clips.length === n + 1, n1);
+  await waitUntil(page, n => S.clips.length === n + 1, n1);
   const made = await page.evaluate(() => S.clips.find(c => c.id === S.sel));
   assert.ok(made.start <= 8.3 && made.end >= 13.8 && made.end - made.start < 6.5, JSON.stringify(made));
   step('transcript passage becomes a clip');
@@ -155,7 +165,7 @@ try {
   await page.click('#tab-exports');
   assert.match(await page.textContent('#rPlan'), /2 formats/);
   await page.click('#rSel');
-  await page.waitForFunction(() => document.querySelectorAll('.out video').length === 2, null, {timeout: 180000});
+  await waitUntil(page, () => document.querySelectorAll('.out video').length === 2, null, {timeout: 180000});
   const outs = await page.$$eval('.out video', vs => Promise.all(vs.map(v => v.readyState >= 1 ? v.duration :
     new Promise(r => { v.addEventListener('loadedmetadata', () => r(v.duration), {once: true}); v.load(); }))));
   assert.ok(outs.every(d => d > 4 && d < 6.5), JSON.stringify(outs));
@@ -182,7 +192,7 @@ try {
   step('brand kit saves');
 
   // 14. Autosave: reload restores the project from the Projects list.
-  await page.waitForFunction(() => /Saved/.test(document.getElementById('saveState').textContent));
+  await waitUntil(page, () => /Saved/.test(document.getElementById('saveState').textContent));
   await page.reload();
   await page.waitForSelector('#welcome:not([hidden]), #editor:not([hidden])');
   if (await page.isVisible('#welcome')) {
@@ -190,7 +200,7 @@ try {
     await page.locator('#pList button', {hasText: 'Open'}).first().click();
   }
   await page.waitForSelector('#editor:not([hidden])');
-  await page.waitForFunction(() => S.clips.some(c => c.title === 'Ünïcode title — 東京'));
+  await waitUntil(page, () => S.clips.some(c => c.title === 'Ünïcode title — 東京'));
   step('projects persist across reloads');
 
   // 15. Phone layout: no sideways scroll.

@@ -9,6 +9,16 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 const {chromium} = createRequire(import.meta.url)('playwright');
+// Poll through page.evaluate (sent over DevTools, so the app's strict CSP stays on).
+// Newer Playwright builds run waitForFunction predicates with eval, which that CSP forbids.
+async function waitUntil(page, fn, arg = null, opts = {}) {
+  const timeout = opts.timeout ?? 30000, until = Date.now() + timeout;
+  for (;;) {
+    if (await page.evaluate(fn, arg).catch(() => false)) return;
+    if (Date.now() > until) throw new Error('timed out after ' + timeout + ' ms waiting for ' + fn);
+    await new Promise(r => setTimeout(r, 100));
+  }
+}
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'Reel-Desk-Demo.mp4'));
@@ -59,7 +69,7 @@ try {
   await page.setInputFiles('#file', sample);
   await page.waitForSelector('#editor:not([hidden])');
   await say('It measures speech, pauses, music and scene cuts, all locally', 0);
-  await page.waitForFunction(() => /pauses/.test(document.getElementById('anaState').textContent), null, {timeout: 60000});
+  await waitUntil(page, () => /pauses/.test(document.getElementById('anaState').textContent), null, {timeout: 60000});
   await wait(1800);
   await glide('#sTarget'); await page.keyboard.press('Control+A'); await page.keyboard.type('12', {delay: 90});
   await glide('#sCount'); await page.keyboard.press('Control+A'); await page.keyboard.type('3', {delay: 90});
@@ -108,7 +118,7 @@ try {
   await glide('#tab-exports');
   await glide('#rSel');
   await say('Renders queue in the background, so you can keep editing', 0);
-  await page.waitForFunction(() => document.querySelectorAll('.out video').length >= 2, null, {timeout: 240000});
+  await waitUntil(page, () => document.querySelectorAll('.out video').length >= 2, null, {timeout: 240000});
   await say('Every file is checked (size, codec, duration, audio, full decode) before it is listed', 0);
   await page.check('#eSafe');
   await page.evaluate(() => { const v = document.querySelector('.out video'); v.muted = true; v.play(); });
