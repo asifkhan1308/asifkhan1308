@@ -2,3 +2,4 @@ workspace/
 __pycache__/
 *.pyc
 samples/*.mp4
+dist/

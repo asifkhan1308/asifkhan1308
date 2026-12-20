@@ -1,32 +1,63 @@
-# Reel Desk 0.1 verification
+# Reel Desk 1.0 verification record
 
-Date: 2026-12-20. Environment: Linux, Python 3.13, FFmpeg 6.1.1, Node 22, Chromium (Playwright build with H.264).
+Date: 2026-12-21. Build: 1.0.0. Environment: Linux (container), Python 3.13, FFmpeg 6.1.1, Node 22, Chromium (Playwright build, plays H.264).
+Everything below was run against generated media. No third-party footage was used, and no test touches the network.
 
-## Verified on Linux
+## Automated: `python test_smoke.py` (87 checks, about 15 s)
 
-`test_smoke.py` (HTTP API against an isolated copy of the app, started through `Start-Reel-Desk.sh`):
-- Dependency health endpoint reports ffmpeg, ffprobe, libx264, drawtext, libass.
-- Imports: Unicode/space filename, wide 640×360 stereo, portrait 360×640 silent, phone footage with a 90° display matrix (reported as 360×640, rotated, mono), corrupt file (rejected with a plain-language message), 1-frame source (rejected as too short), non-UTF-8 SRT (rejected with a re-save instruction).
-- Byte-range preview (206), suggestion spacing and full-source fallback, invalid range rejection, cross-origin POST rejected (403), original source unchanged (SHA-256).
-- Renders: blur-fit/editorial and crop/noir with SRT + title, crop/clean title only, blur-fit with a wrapped non-ASCII title from mono audio, silent portrait export. Each is checked for 720×1280 H.264, duration, AAC when the source has audio, and a full decode.
-- Captions are clip-relative: a cue at 0.12–1.0 s is burned into an export whose source in-point is not zero.
+The test copies the app to a folder whose path contains spaces and non-ASCII characters, starts it through `Start-Reel-Desk.sh` (or `python app.py` on Windows) with a separate workspace, and drives the HTTP API.
 
-`test_ui.mjs`: page script in a simulated DOM against the real server — import, suggest, manual range, batch of 3, MP4 links, report JSON.
+| Area | What is checked |
+|---|---|
+| Static and health | Index, guide, JavaScript MIME type, CSP header; health reports ffmpeg, ffprobe, libx264, drawtext, libass, loudnorm |
+| Security | Foreign `Host` rejected (DNS rebinding); POST without the app header, with a foreign `Origin`, or with `Sec-Fetch-Site: cross-site` rejected; path traversal not served |
+| Import validation | 1-frame video ("at least 0.08 s"), corrupt file, audio-only file, wrong extension and empty upload rejected with plain-language messages; failed imports leave no files |
+| Analysis benchmark | 20 s source: silence, voice-like signal, short gap, voice-like signal, steady tone, silence, plus a scene cut at 10 s. Silence, voice and steady bins are classified correctly; the pause between passages and the cut at 10 s are found |
+| Suggestions | Signals: non-overlapping, inside the voice passages, each starting right after a measured pause, with "Measured:" reasons (no AI claims). Even: count. Transcript: refuses without a transcript, starts just before a sentence, keyword search finds the passage. Out-of-range targets rejected |
+| Transcript | UTF-16 SRT and non-caption text rejected; SRT with French, em dash and Japanese imported intact; VTT download |
+| Validation | Out-of-range clip, multi-line title, unknown aspect and malformed JSON rejected |
+| Renders | 2 clips × (9:16, 1:1), burned box captions + sidecar SRT, Editorial look, even loudness: each output is 1080×1920 / 1080×1080 H.264 with AAC, duration within 0.2 s of the clip, SRT written |
+| Delivery | Download has a Unicode filename (`filename*=UTF-8''`); byte ranges 206 (including suffix range) and 416 for an unsatisfiable range |
+| Exports | CSV (BOM, Unicode titles) and JSON reports; ZIP holds 4 MP4 + 4 SRT + both reports and passes an integrity test |
+| Brand kit | Non-PNG logo, bad accent colour and fake font rejected; PNG logo and TTF font stored |
+| Portrait silent source | 4:5 and 16:9 at 720p (720×900, 1280×720), blur-fill, Noir, wrapped title, upper minimal captions, brand logo: rendered with no audio track |
+| Phone footage | 90° display-matrix source reported as 360×640, rotated, mono; full-length clip renders with audio, 3.0 s |
+| Boundaries | Clip below the 0.08 s minimum and captions without a transcript are refused before anything is queued |
+| Cancel and cleanup | 4 queued/running renders cancelled; no partial files or temp folders left; deleting another project's export refused; export and project deletion remove files |
+| Quit | Quit endpoint stops the process with exit code 0 |
 
-`test_browser.mjs` (real Chromium, 1440×900 and 390×844):
-- Corrupt import shows the error state; valid import shows codec/audio details for a Unicode filename.
-- Source preview seeks to 4.25 s through byte ranges without a media error.
-- In/out set from the playhead, Tab moves focus to the next control with a visible focus ring.
-- Render, playback of the 720×1280 output in the page, MP4 download with the expected filename.
-- On a phone-width viewport the steps read 01 → 02 → 03 → 04.
-- With FFmpeg unavailable, the page shows the Setup needed panel naming the missing tool.
+## Automated: `node test_browser.mjs` (real Chromium, 1440×900 and 390×844)
 
-Manual visual check of a rendered frame: wrapped Latin title with accents and an SRT caption with an em dash render cleanly. CJK characters render as boxes when no CJK font is installed (Windows ships Microsoft YaHei, which is preferred automatically); this is documented in the README.
+Missing-FFmpeg setup banner; visible keyboard focus; corrupt import explained, no project opened; import of `Interview — résumé 東京.mp4` with background analysis; browser seek to 9.5 s with the transport following; Signals suggestions with reasons; dragging a clip's out-handle on the timeline (Alt, no snap) updates the clip and card; dragging the framing overlay moves the crop; N / Delete / ? shortcuts; SRT import, search, click + Shift-click passage → clip; 2-format render with burned captions and a Unicode title, both outputs load and play in the page; MP4 and ZIP downloads keep the Unicode names; brand kit save; project restored after reload; no horizontal overflow at 390 px; no page errors; Quit stops the app.
 
-## Native Windows
+## Measured on the bundled sample (`samples/Reel-Desk-Sample.mp4`, espeak-ng speech)
 
-Not run in this environment. `.github/workflows/reel-desk.yml` has a `windows-latest` job that installs a full FFmpeg build and runs `test_smoke.py` with the same Python the `.bat` launcher would use. Its result is the native Windows evidence; double-clicking the `.bat` and the browser opening are still manual checks. macOS remains unverified.
+Signals suggestions for targets 5 s (×5), 8 s (×3) and 12 s (×3): every clip starts right after a measured pause and ends on a pause of 0.95 s or longer (a sentence break, not a comma). Lengths stay within 0.7–1.4× the target, so a sentence is finished rather than cut to hit the length exactly.
 
-## Still required before selling
+## Release package
 
-Native Windows hand check with the exact FFmpeg build you recommend and real footage (phone portrait, long interviews, VFR screen recordings); a decision on code signing and distribution; commercial terms for FFmpeg builds you point users to; rights for any future bundled fonts or assets. This is a local release preview, not a signed installer.
+`python tools/build_release.py` builds `ETERNLDRAFT-Reel-Desk-1.0.0.zip` (29 files, about 1.9 MB, including the sample video and SRT), writes a SHA-256 file, extracts the ZIP into a fresh folder, and runs `test_smoke.py` and `Start-Reel-Desk.sh --check` from that extracted copy. `.bat`/`.ps1` files are CRLF in the ZIP; `.sh`/`.command` carry executable bits.
+
+## Visual checks (by eye, from rendered frames and screenshots)
+
+- Titles and captions in Latin with accents, Japanese and Korean: correct glyphs (font fallback through fontconfig on Linux; YaHei, Yu Gothic, Meiryo and Malgun Gothic on Windows; Hiragino and Apple SD Gothic Neo on macOS).
+- Caption placement avoids the title in the upper position; the logo corner reduces title width; safe-zone guides line up with the 9:16 preview.
+- Editor at 1440×900 and 390×844; sales page at 1280 px and 390 px (no overflow).
+
+## Optional transcription
+
+With `faster-whisper` 1.2.1 installed in a virtual environment: `--check` reports it, `/api/state` lists the tiny/base/small models as not downloaded, and pressing Download fails cleanly with "The tiny model could not be downloaded. Check your internet connection…", because this environment blocks huggingface.co. **Actual transcription was not run here.** Verify it on a normal internet connection before advertising it as tested.
+
+## Native Windows and macOS
+
+- Windows: not run in this container. CI (`.github/workflows/reel-desk.yml`, `windows-latest`, Python 3.10, Chocolatey `ffmpeg-full`) runs `test_smoke.py`, runs `Start-Reel-Desk.bat --check` and requires "Ready.", parses `Install-FFmpeg.ps1`, and checks CRLF line endings. Double-clicking the `.bat`, the browser opening, and `Install-FFmpeg.bat` (winget) are still manual checks on a real PC.
+- macOS: not run. The `.command` launcher and font paths follow macOS conventions but are unverified.
+- Browsers: automated tests use Chromium. Firefox and Safari are not covered.
+
+## Before selling
+
+1. On a real Windows 10/11 PC: extract the ZIP, run Install-FFmpeg.bat, Start-Reel-Desk.bat, then import a phone video and an hour-long recording and render all four formats.
+2. On a Mac: Start-Reel-Desk.command and one full render.
+3. Test transcription with the tiny model on a normal connection.
+4. Fill in and get legal review of `LICENSE.txt`; set the price, checkout link and support email on the sales page.
+5. Decide on code signing. Unsigned scripts trigger SmartScreen/Gatekeeper prompts; the README explains them.

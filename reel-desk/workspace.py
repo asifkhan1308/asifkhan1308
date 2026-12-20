@@ -40,9 +40,17 @@ class Workspace:
         raise ValueError("File not found. It may have been deleted from the workspace.")
 
     def _write_json(self, path, data):
-        tmp = path.with_suffix(".tmp")
+        tmp = path.with_name(f"{path.stem}.{uuid.uuid4().hex[:8]}.tmp")
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, path)
+        for attempt in range(20):  # Windows: a reader, antivirus or the indexer can hold the target for a moment
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if attempt == 19:
+                    tmp.unlink(missing_ok=True)
+                    raise
+                time.sleep(.05)
 
     # ----- sources -----
     def source_path(self, sid):

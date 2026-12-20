@@ -1,10 +1,10 @@
 # Reel Desk 1.0 build status
 
-status: in-progress
+status: complete
 
-Done: engine (aspects, 720/1080, focus framing, caption styles, brand kit, loudness, progress/cancel, output verification),
-analysis (signals, pauses, scene cuts, transcript ranking), workspace/projects, job queue, server API, optional Whisper adapter, app.css.
+Built and verified: editor UI, engine, analysis, projects, jobs, API, guide, tests (smoke 87 checks, browser),
+launchers and Windows helpers, docs (README, QA, CHANGELOG, LICENSE draft, THIRD-PARTY), sample, demo video,
+sales page (site/), release builder (tools/build_release.py), CI.
 
-Remaining: web/index.html + web/app.js (editor UI), web/guide.html, web/icon.svg, tests (smoke/browser/benchmark) for 1.0,
-README/GUIDE/QA/CHANGELOG/LICENSE/THIRD-PARTY, Windows helpers (Install-FFmpeg.ps1, Enable-Transcription.bat),
-sales page (site/index.html), demo MP4, release ZIP, CI update. When everything is finished and tested, set status: complete.
+Open items that need a person: native Windows/macOS hand checks, transcription on a normal connection,
+license review, price/checkout/support details on the sales page. See QA.md "Before selling".

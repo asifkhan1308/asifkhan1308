@@ -172,6 +172,13 @@ def _pick(cands, count):
     return chosen
 
 
+def _speaking(a, t):
+    """True when voice-like audio runs straight through time t (no pause around it)."""
+    i = int(t / a["bin"])
+    return 0 < i < len(a["kind"]) and a["kind"][i - 1] == VOICE and a["kind"][i] == VOICE and \
+        not any(p[0] - .15 <= t <= p[1] + .15 for p in a["pauses"])
+
+
 def signals(a, target, count):
     """Rank windows by measured audio and picture activity; snap edges to pauses and scene cuts."""
     duration = a["duration"]
@@ -196,7 +203,11 @@ def signals(a, target, count):
         au = (audible[i + w] - audible[i]) / w
         lv = (loud[i + w] - loud[i]) / w
         cuts = bisect.bisect_left(scenes, s + L) - bisect.bisect_left(scenes, s)
-        clean_in = _nearest(pause_ends + scenes, s, .3) is not None or s < .05
+        # A clean start: right after a pause (longer pauses usually mark sentence breaks), a scene cut, or t=0.
+        near = [p for p in a["pauses"] if abs(p[1] - s) <= .3]
+        cut = _nearest(scenes, s, .3)
+        clean_in = 1.0 if s < .05 or (cut is not None and not (a["has_audio"] and _speaking(a, cut))) else (
+            max(min(1.0, .4 + (p[1] - p[0]) / .8) for p in near) if near else 0.0)
         e = s + L
         if a["has_audio"]:
             score = .42 * v + .18 * au + .12 * lv + .08 * min(1, cuts / 3) + .2 * clean_in
@@ -207,17 +218,34 @@ def signals(a, target, count):
     out = []
     for c in chosen:
         s, e = c["start"], c["end"]
-        new_e = _nearest(pause_starts, e, 1.5)
+        # Start: exactly at the end of a pause (so the first word is not clipped), on a scene cut where nobody is
+        # mid-sentence, or at the beginning; otherwise move to a nearby pause end, preferring long pauses.
+        pe = _nearest(pause_ends, s, .35)
+        cut = _nearest(scenes, s, .3)
+        start_note = None
+        if pe is not None:
+            s, start_note = max(0.0, pe - .08), "starts after a pause"
+        elif cut is not None and not (a["has_audio"] and _speaking(a, cut)):
+            s, start_note = cut, "starts on a scene cut"
+        elif s < .05:
+            s, start_note = 0.0, "starts at the beginning"
+        elif a["has_audio"]:
+            near = [p for p in a["pauses"] if s - max(1.5, L * .35) <= p[1] <= s + min(1.0, L * .15)]
+            best = max(near, key=lambda p: min(p[1] - p[0], 1.2) - .8 * abs(p[1] - s) / L, default=None)
+            if best:
+                s, start_note = max(0.0, best[1] - .08), "starts after a pause"
+        e = s + L
+        # End on a pause near the target length, preferring long pauses (sentence breaks) over short ones (commas).
+        fits = [p for p in a["pauses"] if L * .7 <= p[0] + .12 - s <= L * 1.4 and abs(p[0] - e) <= max(1.5, L * .4)]
+        best = max(fits, key=lambda p: min(p[1] - p[0], 1.2) - .8 * abs(p[0] + .12 - e) / L, default=None)
+        new_e = best[0] if best else None
         end_note = None
-        if new_e is not None and L * .75 <= new_e + .12 - s <= L * 1.3:
+        if new_e is not None:
             e, end_note = min(duration, new_e + .12), "ends on a pause"
         else:
             cut = _nearest(scenes, e, 1.0)
             if cut is not None and L * .75 <= cut - s <= L * 1.3:
                 e, end_note = cut, "ends on a scene cut"
-        start_note = "starts after a pause" if _nearest(pause_ends, s, .3) is not None else (
-            "starts on a scene cut" if _nearest(scenes, s, .3) is not None else ("starts at the beginning" if s < .05 else None))
-        s = max(0.0, s - .08) if start_note == "starts after a pause" else s
         parts = []
         if a["has_audio"]:
             parts.append(f"voice-like audio {round(c['v'] * 100)}%")

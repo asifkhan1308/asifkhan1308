@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reel Desk: long video in, short clips out, on your own computer</title>
+<meta name="description" content="Reel Desk turns podcasts, interviews and talks into vertical, square and wide clips with captions, on your own computer. No account, no upload, no subscription.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0e;--panel:#141418;--panel2:#1b1b21;--line:#2a2a32;--text:#f5f4f7;--dim:#a8a6b3;--accent:#ff7a3d;--accent2:#ffa16b;--ink:#1b0f08}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent2)}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:3px}
+img,video{max-width:100%;display:block}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+nav{display:flex;align-items:center;gap:18px;padding:18px 0}
+nav .logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.01em;color:var(--text);text-decoration:none}
+nav .logo img{width:30px;height:30px}
+nav .sp{flex:1}
+nav a.link{color:var(--dim);text-decoration:none;font-size:15px}
+nav a.link:hover{color:var(--text)}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:12px;padding:13px 22px;font-weight:700;text-decoration:none;border:1px solid var(--line);color:var(--text);background:var(--panel2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--ink)}
+.btn.primary:hover{background:var(--accent2)}
+.btn.small{padding:8px 14px;font-size:15px;border-radius:10px}
+.eyebrow{font-size:13px;letter-spacing:.18em;text-transform:uppercase;font-weight:800;color:var(--accent2)}
+.hero{padding:56px 0 30px;text-align:center}
+.hero h1{font-size:clamp(40px,6.4vw,78px);line-height:1.02;letter-spacing:-.035em;margin:14px auto 18px;max-width:900px}
+.hero h1 span{color:var(--accent)}
+.hero p.lead{font-size:clamp(18px,2vw,21px);color:var(--dim);max-width:740px;margin:0 auto 28px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.trust{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;margin-top:22px;color:var(--dim);font-size:15px}
+.trust b{color:var(--text)}
+.demo{margin:40px auto 0;border-radius:18px;overflow:hidden;border:1px solid var(--line);box-shadow:0 40px 120px -30px #ff7a3d40;background:#000}
+.demo video{width:100%;aspect-ratio:1440/900}
+section{padding:84px 0 0}
+h2{font-size:clamp(30px,4vw,46px);letter-spacing:-.03em;line-height:1.1;margin:10px 0 14px}
+.sub{color:var(--dim);max-width:720px;font-size:19px;margin:0}
+.pillars{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:34px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
+.card h3{margin:6px 0 8px;font-size:20px}
+.card p{margin:0;color:var(--dim)}
+.steps{display:grid;gap:56px;margin-top:40px}
+.step{display:grid;grid-template-columns:5fr 7fr;gap:40px;align-items:center}
+.step:nth-child(even){grid-template-columns:7fr 5fr}
+.step:nth-child(even) .txt{order:2}
+.step .num{font-weight:800;color:var(--accent);font-size:14px;letter-spacing:.14em}
+.step h3{font-size:28px;letter-spacing:-.02em;margin:6px 0 10px}
+.step p{color:var(--dim);margin:0 0 10px}
+.step ul{margin:8px 0 0;padding-left:20px;color:var(--dim)}
+.shot{border-radius:14px;border:1px solid var(--line);overflow:hidden;box-shadow:0 30px 80px -40px #000}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:34px}
+.feat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.feat b{display:block;margin-bottom:4px}
+.feat span{color:var(--dim);font-size:15.5px}
+.honest{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:30px}
+.honest .card ul{margin:8px 0 0;padding-left:20px;color:var(--dim)}
+.honest .no h3{color:var(--dim)}
+.price{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:stretch;margin-top:34px}
+.plan{background:linear-gradient(160deg,#22150f,#141418 55%);border:1px solid #ff7a3d66;border-radius:20px;padding:30px}
+.plan .amt{font-size:56px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.plan .amt small{font-size:17px;color:var(--dim);font-weight:600;letter-spacing:0}
+.plan ul{padding-left:20px;color:var(--dim);margin:18px 0 24px}
+.plan li{margin:4px 0}
+.req{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:30px}
+.req h3{margin-top:0}
+.req dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 16px;color:var(--dim)}
+.req dt{color:var(--text);font-weight:600}
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin:10px 0}
+details summary{cursor:pointer;font-weight:700}
+details p{color:var(--dim);margin:10px 0 0}
+footer{margin:90px 0 0;padding:30px 0 50px;border-top:1px solid var(--line);color:var(--dim);font-size:14.5px;display:flex;gap:18px;flex-wrap:wrap}
+footer .sp{flex:1}
+@media (max-width:900px){.pillars,.grid,.honest,.price{grid-template-columns:1fr}.step,.step:nth-child(even){grid-template-columns:1fr}.step:nth-child(even) .txt{order:0}nav a.link{display:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Main">
+  <a class="logo" href="#"><img src="icon.svg" alt=""><span>Reel Desk</span></a>
+  <span class="sp"></span>
+  <a class="link" href="#how">How it works</a>
+  <a class="link" href="#features">Features</a>
+  <a class="link" href="#faq">FAQ</a>
+  <!-- SELLER: replace href with your checkout link (Gumroad, Lemon Squeezy, Paddle…) -->
+  <a class="btn small primary" href="#pricing">Get Reel Desk</a>
+</nav>
+
+<header class="hero">
+  <div class="eyebrow">ETERNLDRAFT · Local clip workstation</div>
+  <h1>Long video in.<br><span>Short clips out.</span></h1>
+  <p class="lead">Reel Desk turns podcasts, interviews, talks and streams into vertical, square and wide clips with titles and captions, on your own computer. It suggests the ranges, tells you why, and checks every file before it says done.</p>
+  <div class="cta">
+    <a class="btn primary" href="#pricing">Get Reel Desk</a>
+    <a class="btn" href="#demo">Watch the 1-minute demo</a>
+  </div>
+  <div class="trust"><span><b>No account</b></span><span><b>No upload</b></span><span><b>No subscription</b></span><span>Windows · macOS · Linux</span></div>
+  <div class="demo" id="demo">
+    <video src="Reel-Desk-Demo.mp4" poster="welcome.jpg" controls preload="metadata" playsinline aria-label="Reel Desk demo: importing a recording, suggested ranges, trimming, framing, captions and rendering"></video>
+  </div>
+</header>
+
+<section aria-labelledby="why">
+  <div class="eyebrow">Why Reel Desk</div>
+  <h2 id="why">Clip a whole recording in one sitting</h2>
+  <p class="sub">Scrubbing through an hour of footage to find 30-second moments is the slow part. Reel Desk does the measuring and the busywork, and leaves the decisions to you.</p>
+  <div class="pillars">
+    <div class="card"><div class="eyebrow">Private</div><h3>Your footage stays on your disk</h3><p>Reel Desk runs on your computer and only listens to it. Client recordings, unreleased episodes and NDA material never leave your machine.</p></div>
+    <div class="card"><div class="eyebrow">Explained</div><h3>Suggestions you can check</h3><p>Every suggested range shows what was measured: voice-like audio, pauses, scene cuts or the sentences it covers. No black-box "virality score".</p></div>
+    <div class="card"><div class="eyebrow">Verified</div><h3>Files that actually play</h3><p>Each export is checked for size, codec, duration, audio and a full decode pass before it's listed. No surprises at upload time.</p></div>
+  </div>
+</section>
+
+<section id="how" aria-labelledby="howh">
+  <div class="eyebrow">How it works</div>
+  <h2 id="howh">Four steps, one window</h2>
+  <div class="steps">
+    <div class="step">
+      <div class="txt"><div class="num">01 · IMPORT AND MEASURE</div><h3>Drop in a recording</h3>
+        <p>MP4, MOV, MKV, WebM or AVI, up to 8 GB. Reel Desk copies it into a project and measures it in the background: speech-like sound, music and noise, silence, pauses and scene cuts.</p>
+        <p>The timeline shows all of it at a glance.</p></div>
+      <img class="shot" src="editor.jpg" alt="The Reel Desk editor: preview with a 9:16 crop frame, a timeline of measured audio, and suggested clips with reasons" loading="lazy" width="1440" height="900">
+    </div>
+    <div class="step">
+      <div class="txt"><div class="num">02 · SUGGEST AND REFINE</div><h3>Start from good ranges</h3>
+        <p>Ask for, say, five 30-second clips. <b>Signals</b> mode ranks windows by measured speech, loudness and cuts, and starts and ends them on pauses. <b>Transcript</b> mode builds clips from whole sentences and can search by keyword.</p>
+        <ul><li>Drag in/out handles; edges snap to pauses</li><li>Drag the crop frame for the vertical shot</li><li>Add a title per clip</li></ul></div>
+      <img class="shot" src="transcript.jpg" alt="Transcript tab with timed lines that can be searched, corrected and turned into a clip" loading="lazy" width="1440" height="900">
+    </div>
+    <div class="step">
+      <div class="txt"><div class="num">03 · STYLE</div><h3>Every format, your look</h3>
+        <p>Tick 9:16, 1:1, 4:5 and 16:9 at 1080p or 720p. Choose a look, even loudness, burned-in captions (box, outline or minimal) and your brand kit: logo, accent colour and font.</p></div>
+      <img class="shot" src="output.jpg" alt="Output settings: formats, quality, look, audio, captions and brand" loading="lazy" width="1440" height="900">
+    </div>
+    <div class="step">
+      <div class="txt"><div class="num">04 · EXPORT</div><h3>Render the batch</h3>
+        <p>Renders run in a queue while you keep editing. Preview each file with platform safe-zone guides, then download MP4s and SRTs with readable names, everything as a ZIP, or a CSV/JSON report for your client or scheduler.</p></div>
+      <img class="shot" src="exports.jpg" alt="Exports tab with verified vertical and square renders and download buttons" loading="lazy" width="1440" height="900">
+    </div>
+  </div>
+</section>
+
+<section id="features" aria-labelledby="feath">
+  <div class="eyebrow">Features</div>
+  <h2 id="feath">Everything in the box</h2>
+  <div class="grid">
+    <div class="feat"><b>Three suggestion modes</b><span>Signals, Transcript (with keyword search) and Even spacing, each with a reason and score.</span></div>
+    <div class="feat"><b>Snapping timeline</b><span>Zoom, scrub, drag handles that snap to pauses, cuts and sentences. Alt to snap off.</span></div>
+    <div class="feat"><b>Per-clip framing</b><span>Drag the crop over the preview, or blur-fill to keep the whole picture.</span></div>
+    <div class="feat"><b>4 aspect ratios</b><span>9:16, 1:1, 4:5, 16:9 at 1080p or 720p, H.264 + AAC MP4.</span></div>
+    <div class="feat"><b>Captions</b><span>Import SRT/VTT, correct lines, burn in or export sidecar SRTs per clip.</span></div>
+    <div class="feat"><b>Offline transcription</b><span>Optional faster-whisper add-on: transcribe on your CPU after a one-time model download.</span></div>
+    <div class="feat"><b>Titles in any script</b><span>Wrapping titles; Chinese, Japanese and Korean use a font that has the characters.</span></div>
+    <div class="feat"><b>Brand kit</b><span>Your logo, accent colour and font across every clip.</span></div>
+    <div class="feat"><b>Even loudness</b><span>Normalised to about −14 LUFS with click-free fades.</span></div>
+    <div class="feat"><b>Render queue</b><span>Progress and cancel for every job; keep editing while it works.</span></div>
+    <div class="feat"><b>Reports and ZIP</b><span>CSV/JSON of every clip and file; one ZIP with all renders and captions.</span></div>
+    <div class="feat"><b>Projects and shortcuts</b><span>Autosaved projects and keyboard shortcuts for the whole edit.</span></div>
+  </div>
+</section>
+
+<section aria-labelledby="honh">
+  <div class="eyebrow">Straight answers</div>
+  <h2 id="honh">What it is, and what it isn't</h2>
+  <div class="honest">
+    <div class="card"><h3>Reel Desk is</h3><ul>
+      <li>A fast, private workstation for cutting long recordings into short clips</li>
+      <li>Measurement-based suggestions you can read and verify</li>
+      <li>A one-time purchase that runs offline</li>
+      <li>Plain source code you can read: Python and vanilla JavaScript</li></ul></div>
+    <div class="card no"><h3>Reel Desk is not</h3><ul>
+      <li>An AI that "understands" your video or predicts virality</li>
+      <li>Face tracking, B-roll, stock music or avatar generation</li>
+      <li>A scheduler that posts to social networks for you</li>
+      <li>A cloud service: you need Python and FFmpeg (free) on your computer</li></ul></div>
+  </div>
+</section>
+
+<section id="pricing" aria-labelledby="priceh">
+  <div class="eyebrow">Pricing</div>
+  <h2 id="priceh">Pay once. Use it on your computer.</h2>
+  <div class="price">
+    <div class="plan">
+      <div class="eyebrow">Reel Desk 1.0 · single user</div>
+      <!-- SELLER: set your price -->
+      <p class="amt">$39 <small>one-time</small></p>
+      <ul>
+        <li>Full app with source code, for one person on their own computers</li>
+        <li>Commercial use of everything you make</li>
+        <li>Free 1.x updates</li>
+        <li>Setup guide, Windows FFmpeg installer, offline user guide</li>
+      </ul>
+      <!-- SELLER: replace href with your checkout link -->
+      <a class="btn primary" href="#" aria-label="Buy Reel Desk (checkout link)">Buy Reel Desk</a>
+    </div>
+    <div class="req"><h3>Requirements</h3>
+      <dl>
+        <dt>System</dt><dd>Windows 10/11, macOS or Linux</dd>
+        <dt>Python</dt><dd>3.10 or newer (free, python.org)</dd>
+        <dt>FFmpeg</dt><dd>Full build (free). On Windows, the included installer sets it up with winget</dd>
+        <dt>Browser</dt><dd>Chrome or Edge recommended</dd>
+        <dt>Optional</dt><dd>faster-whisper for offline transcription (one click to enable)</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section id="faq" aria-labelledby="faqh">
+  <div class="eyebrow">FAQ</div>
+  <h2 id="faqh">Questions</h2>
+  <details><summary>Does any of my video get uploaded?</summary><p>No. Reel Desk runs a small service bound to 127.0.0.1, so only your own computer can reach it. It sends no telemetry and loads no remote fonts or scripts. The only optional network use is downloading a speech model, and only when you press that button.</p></details>
+  <details><summary>How does it pick clips without AI?</summary><p>It measures the audio every 50 ms (loudness and how much it fluctuates, which separates speech from music and silence), finds pauses and scene cuts, and ranks windows that are mostly speech and start and end cleanly. With a transcript, it ranks whole-sentence passages by speaking density and your keyword. Every suggestion lists what was measured.</p></details>
+  <details><summary>Do I need a transcript?</summary><p>No. Signals and Even modes work without one. Captions and Transcript mode need an SRT/VTT file (most recorders and caption services export one) or the optional offline transcription add-on.</p></details>
+  <details><summary>Which platforms can I post the clips to?</summary><p>Any that accept MP4: the 9:16 files suit Reels, Shorts and TikTok; 1:1 and 4:5 suit feeds; 16:9 suits YouTube and LinkedIn. Safe-zone guides help keep titles clear of app overlays.</p></details>
+  <details><summary>Is it hard to install?</summary><p>It's two free prerequisites (Python and FFmpeg) and a double-click. On Windows, the included Install-FFmpeg helper sets up FFmpeg for you and asks first. The app checks your setup and tells you exactly what is missing.</p></details>
+  <details><summary>Can I use it for client work?</summary><p>Yes. Everything you make is yours to use commercially. Only process media you have the rights to.</p></details>
+</section>
+
+<footer>
+  <span>© 2026 ETERNLDRAFT. Reel Desk is an independent product.</span>
+  <span class="sp"></span>
+  <!-- SELLER: add your support email, licence and refund policy links -->
+  <span>Support · Licence · Refunds</span>
+</footer>
+</div>
+</body>
+</html>

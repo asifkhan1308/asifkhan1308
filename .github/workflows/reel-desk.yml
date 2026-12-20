@@ -34,6 +34,12 @@ jobs:
           node test_browser.mjs
         env:
           REEL_DESK_BROWSER_CHANNEL: chrome
+      - name: Build the release ZIP and verify it from a clean extraction
+        run: python tools/build_release.py dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reel-desk-release
+          path: reel-desk/dist/
 
   windows:
     name: Native Windows — API, analysis, renders
@@ -46,3 +52,19 @@ jobs:
         run: choco install ffmpeg-full -y --no-progress
       - run: ffmpeg -hide_banner -version
       - run: python test_smoke.py
+      - name: Launcher (.bat) finds Python and FFmpeg
+        shell: pwsh
+        run: |
+          $out = cmd /c "Start-Reel-Desk.bat --check < NUL" | Out-String
+          $out
+          if ($out -notmatch 'Ready\.') { exit 1 }
+      - name: Helper scripts parse, and are checked out with CRLF line endings
+        shell: pwsh
+        run: |
+          $errs = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD\Install-FFmpeg.ps1", [ref]$null, [ref]$errs)
+          if ($errs.Count) { $errs; exit 1 }
+          foreach ($f in 'Start-Reel-Desk.bat','Install-FFmpeg.bat','Enable-Transcription.bat','Install-FFmpeg.ps1') {
+            $bytes = [IO.File]::ReadAllBytes("$PWD\$f")
+            if (-not ([Text.Encoding]::ASCII.GetString($bytes) -match "`r`n")) { "$f is not CRLF"; exit 1 }
+          }

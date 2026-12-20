@@ -201,6 +201,8 @@ def run_tests(c, m, ws):
     sig = c.req(f"/api/project/{pid}/suggest", {"mode": "signals", "target": 4, "count": 2})["clips"]
     check("signals returns 2 non-overlapping clips", len(sig) == 2 and (sig[0]["end"] <= sig[1]["start"] or sig[1]["end"] <= sig[0]["start"]))
     check("signals picks sit in the voice passages", all(3 <= x["start"] and x["end"] <= 14.6 for x in sig), sig)
+    check("signals starts right after a measured pause (first word not clipped)",
+          all(any(abs(p[1] - .08 - x["start"]) < .02 for p in a["pauses"]) for x in sig), (sig, a["pauses"]))
     check("signals explains itself honestly", all(x["reason"].startswith("Measured:") and "AI" not in x["reason"] for x in sig))
     even = c.req(f"/api/project/{pid}/suggest", {"mode": "even", "target": 3, "count": 4})["clips"]
     check("even spacing returns 4 clips", len(even) == 4)

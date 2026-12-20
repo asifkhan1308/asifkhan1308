@@ -29,6 +29,7 @@ const ctx = await browser.newContext({viewport: {width: W, height: H}, recordVid
 await ctx.addInitScript(() => {
   addEventListener('DOMContentLoaded', () => {
     const dot = document.createElement('div');
+    dot.id = 'demoDot';
     dot.style.cssText = 'position:fixed;z-index:99999;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#fff;border:3px solid #ff7a3d;box-shadow:0 2px 8px #0008;pointer-events:none;left:-40px;top:-40px;transition:transform .12s';
     const cap = document.createElement('div');
     cap.id = 'demoCap';
@@ -43,9 +44,9 @@ const page = await ctx.newPage();
 page.on('dialog', d => d.accept());
 const wait = ms => page.waitForTimeout(ms);
 const say = async (text, ms = 2200) => { await page.evaluate(t => { const c = document.getElementById('demoCap'); c.textContent = t; c.style.opacity = t ? 1 : 0; }, text); if (ms) await wait(ms); };
-const snap = async name => { if (!SHOTS) return; await page.evaluate(() => document.querySelectorAll('#demoCap, #demoCap ~ div, body > div[style*="z-index:99999"]').forEach(e => e.style.visibility = 'hidden'));
-  await page.screenshot({path: path.join(SHOTS, name), type: 'jpeg', quality: 86});
-  await page.evaluate(() => document.querySelectorAll('body > div[style*="z-index:9999"]').forEach(e => e.style.visibility = '')); };
+const overlays = v => page.evaluate(v => ['demoCap', 'demoDot', 'toast'].forEach(id => { const e = document.getElementById(id); if (e) e.style.visibility = v; }), v);
+const snap = async name => { if (!SHOTS) return; await overlays('hidden');
+  await page.screenshot({path: path.join(SHOTS, name), type: 'jpeg', quality: 86}); await overlays(''); };
 const glide = async (sel, opts = {}) => { const b = await page.locator(sel).first().boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, {steps: 18}); await wait(250); if (opts.click !== false) await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
 
 try {
