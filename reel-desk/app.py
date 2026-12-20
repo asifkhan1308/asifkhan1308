@@ -32,7 +32,7 @@ WEB = ROOT / "web"
 STATIC = {"/": "index.html", "/app.js": "app.js", "/app.css": "app.css", "/guide": "guide.html", "/icon.svg": "icon.svg"}
 MAX_VIDEO = 8 * 1024 ** 3
 MAX_SMALL = 8 * 1024 ** 2
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; "
        "connect-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 UPLOAD = threading.BoundedSemaphore(1)
 WS: Workspace = None
