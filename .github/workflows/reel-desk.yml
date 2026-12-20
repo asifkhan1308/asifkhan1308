@@ -17,7 +17,7 @@ defaults:
 
 jobs:
   linux:
-    name: Linux — API, render, simulated UI, Chromium
+    name: Linux — API, analysis, renders, browser editor
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +27,6 @@ jobs:
         with: { node-version: 22 }
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
       - run: python test_smoke.py
-      - run: node test_ui.mjs
       - name: Browser test (Playwright Chrome, which plays H.264)
         run: |
           npm install --no-save --no-package-lock playwright@1.49.1
@@ -37,7 +36,7 @@ jobs:
           REEL_DESK_BROWSER_CHANNEL: chrome
 
   windows:
-    name: Native Windows — launcher interpreter, API, render
+    name: Native Windows — API, analysis, renders
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

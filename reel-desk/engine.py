@@ -7,6 +7,7 @@ captions are written to files that FFmpeg reads.
 import json
 import math
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -204,17 +205,38 @@ def font_family(path):
         return None
 
 
+def _fontconfig_font(chars):
+    """Ask fontconfig (Linux, some macOS setups) for an installed font that covers every character."""
+    fc = shutil.which("fc-list")
+    if not fc or not chars:
+        return None
+    query = ":charset=" + " ".join(f"{c:x}" for c in sorted(chars)[:40])
+    try:
+        out = subprocess.run([fc, query, "--format=%{file}\n"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    files = [Path(f) for f in out.splitlines() if f.lower().endswith((".ttf", ".otf", ".ttc")) and "unifont" not in f.lower()]
+    files.sort(key=lambda f: (not re.search(r"bold|bd\.|gothic|sans|\bW[6-9]\b", f.name, re.I), str(f)))
+    return next((f for f in files if f.is_file()), None)
+
+
 def system_font(text=""):
     win = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
     candidates = [win / "arialbd.ttf", win / "arial.ttf", Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
                   Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
                   Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
                   Path("/System/Library/Fonts/Supplemental/Arial Bold.ttf"), Path("/System/Library/Fonts/Supplemental/Arial.ttf")]
-    if any(ord(c) > 0x2FFF for c in text):  # CJK and similar scripts need a wider font
-        candidates[:0] = [win / "msyhbd.ttc", win / "msyh.ttc", win / "YuGothB.ttc", win / "malgunbd.ttf",
-                          Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"),
-                          Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
-                          Path("/System/Library/Fonts/Hiragino Sans GB.ttc")]
+    wide = {ord(c) for c in text if ord(c) > 0x2FFF}
+    if wide:  # CJK and similar scripts need a wider font
+        cjk = [win / "msyhbd.ttc", win / "msyh.ttc", win / "YuGothB.ttc", win / "meiryob.ttc", win / "malgunbd.ttf",
+               Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"),
+               Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
+               Path("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"), Path("/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf"),
+               Path("/System/Library/Fonts/Hiragino Sans GB.ttc"), Path("/System/Library/Fonts/AppleSDGothicNeo.ttc")]
+        if any(0xAC00 <= c <= 0xD7AF or 0x1100 <= c <= 0x11FF for c in wide):  # Hangul: Korean fonts first
+            cjk[:0] = [win / "malgunbd.ttf", win / "malgun.ttf", Path("/System/Library/Fonts/AppleSDGothicNeo.ttc")]
+        found = _fontconfig_font(wide)
+        candidates[:0] = ([found] if found else []) + cjk
     return next((p for p in candidates if p.is_file()), None)
 
 

@@ -3,7 +3,6 @@ import argparse
 import csv
 import io
 import json
-import mimetypes
 import os
 import re
 import shutil
@@ -30,6 +29,10 @@ VERSION = "1.0.0"
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 STATIC = {"/": "index.html", "/app.js": "app.js", "/app.css": "app.css", "/guide": "guide.html", "/icon.svg": "icon.svg"}
+STATIC_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+                ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}  # fixed: Windows' registry can map .js to text/plain
+SOURCE_TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm",
+                ".mkv": "video/x-matroska", ".avi": "video/x-msvideo"}
 MAX_VIDEO = 8 * 1024 ** 3
 MAX_SMALL = 8 * 1024 ** 2
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; "
@@ -256,11 +259,11 @@ class Handler(BaseHTTPRequestHandler):
             if not self.valid_host():
                 return self.send_json({"error": "Open Reel Desk with the link printed in its window."}, 403)
             url = urlsplit(self.path)
-            q = parse_qs(url.query)
+            q = parse_qs(url.query, keep_blank_values=True)
             p = url.path
             if p in STATIC:
                 f = WEB / STATIC[p]
-                return self.serve_file(f, mimetypes.guess_type(f.name)[0] or "text/plain", static=True)
+                return self.serve_file(f, STATIC_TYPES[f.suffix], static=True)
             if p == "/api/health":
                 return self.send_json({**engine.health(), "app": VERSION})
             if p == "/api/state":
@@ -288,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_bytes(body.encode(), "text/plain; charset=utf-8", f"{slug(doc['name'])}-transcript.{m[2]}")
             if m := re.fullmatch(r"/media/source/([0-9a-f]{32})", p):
                 f = WS.source_path(m[1])
-                return self.serve_file(f, mimetypes.guess_type(f.name)[0] or "video/mp4")
+                return self.serve_file(f, SOURCE_TYPES.get(f.suffix.lower(), "application/octet-stream"))
             if m := re.fullmatch(r"/media/output/([0-9a-f]{32})(\.srt)?", p):
                 f = WS.path("outputs", m[1], [m[2] or ".mp4"])
                 name = None
@@ -555,6 +558,8 @@ class Handler(BaseHTTPRequestHandler):
             oid = self.read_json(1024).get("output_id")
             if not isinstance(oid, str) or not ID.fullmatch(oid):
                 raise ValueError("Invalid output.")
+            if not any(o["id"] == oid for o in doc["outputs"]):
+                raise ValueError("That export is not part of this project.")
             for ext in (".mp4", ".srt"):
                 (WS.root / "outputs" / (oid + ext)).unlink(missing_ok=True)
             WS.update_project(pid, lambda d: d.update(outputs=[o for o in d["outputs"] if o["id"] != oid]))

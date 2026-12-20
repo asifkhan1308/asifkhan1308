@@ -89,7 +89,7 @@ async function refreshState() {
   $('recentWrap').hidden = !list.length;
   const row = p => h('div', {class: 'item'},
     h('div', {class: 'grow'}, h('b', {text: p.name}), h('div', {class: 'faint', text: `${fmt(p.duration, false)} source · ${p.clips} clips · ${p.outputs} exports · ${new Date(p.updated * 1000).toLocaleString()}` + (p.source_ok ? '' : ' · source copy missing')})),
-    h('button', {class: 'btn small', text: 'Open', disabled: !p.source_ok, onclick: () => openProject(p.id)}),
+    h('button', {class: 'btn small', text: 'Open', disabled: !p.source_ok, onclick: () => { $('dlgProjects').close(); openProject(p.id); }}),
     h('button', {class: 'btn small danger', text: 'Delete', onclick: () => deleteProject(p)}));
   $('recent').replaceChildren(...list.slice(0, 6).map(row));
   $('pList').replaceChildren(...(list.length ? list.map(row) : [h('p', {class: 'dim', text: 'No projects yet.'})]));
@@ -127,7 +127,7 @@ async function openProject(id, preloaded) {
   const doc = preloaded || await guard(() => api('/api/project/' + id));
   if (!doc) return showWelcome();
   S.doc = doc; S.a = doc.analysis_data; S.clips = doc.clips; S.settings = doc.settings; S.transcript = doc.transcript;
-  S.sel = S.clips[0] ? S.clips[0].id : null; S.picked = null; S.trDirty = false;
+  S.sel = S.clips[0] ? S.clips[0].id : null; S.picked = null; S.trAnchor = null; S.trDirty = false;
   S.fps = doc.source.meta.fps || 30;
   S.view = [0, dur()];
   history.replaceState(null, '', '#p=' + doc.id);
@@ -474,9 +474,11 @@ function wireTranscript() {
   box.addEventListener('click', e => {
     const ln = e.target.closest('.line'); if (!ln || e.target.isContentEditable) return;
     const i = +ln.dataset.i, c = S.transcript[i];
-    if (e.shiftKey && S.picked) S.picked = [Math.min(S.picked[0], i), Math.max(S.picked[1], i)];
-    else if (e.shiftKey) S.picked = [i, i];
-    else { S.picked = null; seek(c.start); }
+    if (e.shiftKey) {  // select from the last plain-clicked line (or extend the current passage) to this one
+      const a = S.picked ? (i < S.picked[0] ? S.picked[1] : S.picked[0]) : (S.trAnchor ?? i);
+      S.picked = [Math.min(a, i), Math.max(a, i)];
+      getSelection().removeAllRanges();
+    } else { S.picked = null; S.trAnchor = i; seek(c.start); }
     renderTranscript();
   });
   box.addEventListener('dblclick', e => {
