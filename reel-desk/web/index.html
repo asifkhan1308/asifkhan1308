@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reel Desk · ETERNLDRAFT</title>
+<style>
+:root{color-scheme:dark;--line:#38383e;--dim:#bbb9c2;--accent:#ffa16b}*{box-sizing:border-box}body{margin:0;background:#101013;color:#f7f6f9;font:15px/1.5 system-ui,sans-serif}header,main,footer{max-width:1250px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}.tag{color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}h1{font-size:clamp(36px,5vw,52px);letter-spacing:-.06em;line-height:1;margin:6px 0 8px}h2{margin:4px 0 12px;font-size:22px;letter-spacing:-.04em}p,small,footer,.dim{color:var(--dim)}p{margin:8px 0}.hero{padding:8px 0 18px}#deps{margin:0 0 16px}#deps ul{margin:6px 0 0;padding-left:20px}.grid{display:grid;grid-template-columns:1fr 1.15fr;gap:16px;align-items:start}.stack{display:grid;gap:16px}.panel{border:1px solid var(--line);background:#1a1a1e;border-radius:17px;padding:20px;min-width:0}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:10px}.row label{flex:1;min-width:105px}label{display:block;font-weight:600;margin-bottom:6px}input,select,button,a{color:inherit;background:#242429;border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit}input:not([type=radio]),select{display:block;width:100%;margin-top:4px}button,a{cursor:pointer;display:inline-block;text-decoration:none}button:disabled{opacity:.45;cursor:not-allowed}button:not(:disabled):hover,a:hover{border-color:var(--accent)}button.primary{background:var(--accent);color:#21130d;font-weight:800}video,.empty{width:100%;max-height:340px;border-radius:12px;background:#0a0a0c;margin-top:12px;display:block}.empty{aspect-ratio:16/9;display:grid;place-items:center;color:var(--dim);border:1px dashed var(--line)}#status{padding:10px 12px;margin:0 0 16px;border:1px solid var(--line);border-radius:10px;background:#202025}.error{color:#ffc3ae;border-color:#a6553b!important}.clip,.out{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px;overflow-wrap:anywhere}.clip:has(input:checked){border-color:var(--accent)}.out video{width:auto;max-width:100%;max-height:290px}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}[hidden]{display:none!important}@media(max-width:770px){.grid{grid-template-columns:1fr}.stack{display:contents}.s1{order:1}.s2{order:2}.s3{order:3}.s4{order:4}header,main,footer{padding:16px}}
+</style>
+<header><span class="tag">ETERNLDRAFT / Tools</span><span class="dim">Local workspace · v0.1</span></header>
+<main><section class="hero"><span class="tag">Short-form video workstation</span><h1>Reel Desk</h1><p>Pick moments from one video, shape the frame, and export vertical reels on this computer.</p></section><div id="deps" class="panel error" role="alert" hidden></div><div id="status" role="status" aria-live="polite">Choose a source video to begin.</div>
+<div class="grid"><div class="stack">
+<section class="panel s1"><span class="tag">01 / Import</span><h2>Source footage</h2><label>Choose a video<input id="source" type="file" accept="video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v"></label><p id="info">No footage loaded.</p><div class="empty" id="placeholder">Source preview</div><video id="video" controls playsinline hidden></video><small>If your browser can’t preview the source codec, you can still try rendering it.</small></section>
+<section class="panel s3"><span class="tag">03 / Style</span><h2>Export settings</h2><div class="row"><label>Framing<select id="fit"><option value="crop">Center crop</option><option value="blur">Fit + blurred backdrop</option></select></label><label>Look<select id="preset"><option value="clean">Clean</option><option value="editorial">Editorial</option><option value="noir">Noir</option></select></label></div><label>Title (optional)<input id="title" maxlength="100" placeholder="A short opening headline"></label><label>Timed captions (optional)<input id="srt" type="file" accept=".srt"></label><small>Burn-in only. SRT timecodes start at zero for each output; the same captions apply to every clip in the batch.</small><p>720 × 1280 · 9:16 · MP4</p></section></div><div class="stack">
+<section class="panel s2"><span class="tag">02 / Select</span><h2>Clip ranges</h2><div class="row"><label>Target seconds<input id="target" type="number" min="1" max="120" value="15"></label><label>Candidate count<input id="count" type="number" min="1" max="10" value="3"></label></div><div class="row"><button id="suggest">Suggest ranges</button><button id="manual">Add manual range</button></div><p><small>Suggestions spread across the timeline. They don’t detect speech or story highlights.</small></p><div id="clips"></div></section>
+<section class="panel s4"><span class="tag">04 / Deliver</span><h2>Exports</h2><div class="row"><button id="render" class="primary">Render selected</button><button id="batch">Render all ranges</button><button id="report">Download report</button></div><p id="empty">Rendered previews and downloads appear here.</p><div id="results"></div></section></div></div></main>
+<footer>Media stays on this computer. No automatic transcription. No API key needed for editing.</footer>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
+let src=null,clips=[],selected=-1,busy=false,entries=[];
+const status=(message,error=false)=>{$('status').textContent=message;$('status').classList.toggle('error',error)};
+const fmt=t=>Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0');
+const desc=p=>fmt(p.duration)+' · '+p.width+' × '+p.height+(p.rotated?' (rotated)':'')+' · '+(p.video_codec||'unknown codec').toUpperCase()+' · '+(p.has_audio?(p.audio_codec||'audio').toUpperCase()+(p.audio_channels===1?' mono':p.audio_channels===2?' stereo':p.audio_channels?' '+p.audio_channels+' ch':''):'no audio');
+function sync(){
+ ['source','srt','target','count','title','fit','preset'].forEach(k=>$(k).disabled=busy);
+ ['suggest','manual'].forEach(k=>$(k).disabled=busy||!src);
+ $('render').disabled=busy||selected<0;$('batch').disabled=busy||!clips.length;$('report').disabled=busy||!entries.length;
+ $('clips').querySelectorAll('button,input').forEach(x=>x.disabled=busy);
+}
+async function api(path,data,file=false){
+ const headers=file?{'Content-Type':'application/octet-stream','X-Filename':encodeURIComponent(data.name)}:{'Content-Type':'application/json'};
+ const r=await fetch(path,{method:'POST',headers,body:file?data:JSON.stringify(data)});
+ const j=await r.json().catch(()=>null);
+ if(!r.ok||!j||j.error)throw Error(j?.error||'Local service failed ('+r.status+').');
+ return j;
+}
+async function run(fn){if(busy)return;busy=true;sync();try{await fn()}catch(e){status(e.message||String(e),true)}finally{busy=false;sync()}}
+function draw(){
+ $('clips').replaceChildren();
+ clips.forEach((c,i)=>{
+ const b=el('div');b.className='clip';const pick=el('label',' Range '+(i+1));const radio=el('input');radio.type='radio';radio.name='selected';radio.checked=i===selected;pick.prepend(radio);radio.onchange=()=>{selected=i;sync()};
+ const row=el('div');row.className='row';
+ const times=el('p');const update=()=>times.textContent=Number.isFinite(c.start)&&Number.isFinite(c.end)?fmt(c.start)+' → '+fmt(c.end)+(c.end>c.start?' · '+(c.end-c.start).toFixed(2)+' s':' · out must be after in'):'Enter both timecodes.';update();
+ for(const [key,name] of [['start','In (seconds)'],['end','Out (seconds)']]){
+ const lbl=el('label',name),n=el('input');n.type='number';n.min=0;n.max=src.duration;n.step='any';n.value=c[key];n.oninput=()=>{c[key]=n.valueAsNumber;update()};lbl.append(n);row.append(lbl)}
+ const actions=el('div');actions.className='row';const seek=el('button','Jump to in-point'),play=el('button','Play range'),setIn=el('button','In = playhead'),setOut=el('button','Out = playhead'),remove=el('button','Remove');
+ setIn.title='Set the in-point to the current preview position';setOut.title='Set the out-point to the current preview position';
+ const head=()=>Math.round($('video').currentTime*1000)/1000;
+ setIn.onclick=()=>{c.start=head();draw()};setOut.onclick=()=>{c.end=head();draw()};
+ play.onclick=()=>{const v=$('video');if(!Number.isFinite(c.start)||!Number.isFinite(c.end)||c.end<=c.start)return status('Set valid in/out times first.',true);v.currentTime=c.start;v.ontimeupdate=()=>{if(v.currentTime>=c.end){v.pause();v.ontimeupdate=null}};v.play().catch(()=>status('This browser cannot play the source codec; rendering may still work.',true))};
+ seek.onclick=()=>{if(Number.isFinite(c.start))$('video').currentTime=Math.max(0,Math.min(src.duration,c.start))};
+ remove.onclick=()=>{clips.splice(i,1);selected=clips.length?Math.min(clips.length-1,Math.max(0,selected-(i<selected?1:0))):-1;draw()};
+ actions.append(setIn,setOut,seek,play,remove);b.append(pick,row,times,el('small',c.reason),actions);$('clips').append(b);
+ });sync();
+}
+$('source').onchange=()=>run(async()=>{
+ const f=$('source').files[0];if(!f)return;
+ src=null;clips=[];entries=[];selected=-1;draw();$('results').replaceChildren();$('empty').hidden=false;
+ $('video').hidden=true;$('video').removeAttribute('src');$('video').load();$('placeholder').hidden=false;$('info').textContent='Probing '+f.name+'…';status('Reading source locally…');
+ try{src={...await api('/api/source',f,true),name:f.name};$('video').src=src.preview_url;$('video').hidden=false;$('placeholder').hidden=true;$('info').textContent=f.name+' · '+desc(src);status('Source ready. Suggest ranges or add one manually.')}
+ catch(e){$('info').textContent='Could not load '+f.name;throw e}
+});
+$('suggest').onclick=()=>run(async()=>{
+ const target=$('target').valueAsNumber,count=$('count').valueAsNumber;
+ if(!Number.isFinite(target)||target<1||target>120||!Number.isInteger(count)||count<1||count>10)throw Error('Enter a target of 1–120 seconds and a count of 1–10.');
+ status('Choosing evenly spaced ranges…');clips=(await api('/api/suggest',{duration:src.duration,target,count})).clips;selected=clips.length?0:-1;draw();status(clips.length+' candidate range(s) ready.');
+});
+$('manual').onclick=()=>{clips.push({start:0,end:Math.min(src.duration,Math.max(1,$('target').valueAsNumber||15)),reason:'Manual range'});selected=clips.length-1;draw();status('Manual range added. Set its in and out times.')};
+function output(o){
+ const b=el('div');b.className='out';
+ const a=el('a','Download MP4');a.href=o.url;a.download=o.filename;
+ const v=el('video');v.src=o.url;v.controls=true;v.preload='metadata';v.playsInline=true;
+ b.append(el('strong',o.filename),el('p',desc(o)),a,v);$('results').prepend(b);$('empty').hidden=true;
+}
+function render(indices){return run(async()=>{
+ const fit=$('fit').value,preset=$('preset').value,title=$('title').value.trim(),caps=$('srt').files[0];let srt_id,failed=0;
+ if(caps){status('Reading captions locally…');srt_id=(await api('/api/srt',caps,true)).id}
+ for(const [pos,i] of indices.entries()){
+ const {start,end}=clips[i];const entry={range:i+1,start,end,fit,preset,title,captions:caps?.name||null};
+ status('Rendering '+(pos+1)+' of '+indices.length+' · range '+(i+1)+'…');
+ try{
+ if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||end>src.duration+0.00001)throw Error('Set valid in/out times inside the source duration.');
+ const result=await api('/api/render',{source_id:src.id,start,end,fit,preset,title,srt_id});entries.push({...entry,status:'ok',output:result});output(result);
+ }catch(e){failed++;entries.push({...entry,status:'error',error:e.message});const b=el('p','Range '+(i+1)+': '+e.message);b.className='out error';$('results').prepend(b);$('empty').hidden=true}
+ }status((indices.length-failed)+' of '+indices.length+' exports finished.'+(failed?' See individual errors below.':''),failed>0);
+})}
+$('render').onclick=()=>render([selected]);$('batch').onclick=()=>render(clips.map((_,i)=>i));
+$('report').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({source:src.name,generated:new Date().toISOString(),exports:entries},null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download='reel-desk-report.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)};
+sync();
+fetch('/api/health').then(r=>r.json()).then(h=>{if(h.problems&&h.problems.length){const d=$('deps');d.hidden=false;d.replaceChildren(el('strong','Setup needed before exporting'));const ul=el('ul');h.problems.forEach(p=>ul.append(el('li',p)));d.append(ul,el('small','Fix this, then restart Reel Desk. See README.md for install steps.'))}}).catch(()=>status('The local Reel Desk service is not responding. Restart it from the launcher.',true));
+</script></html>

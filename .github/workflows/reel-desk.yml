@@ -1,0 +1,49 @@
+name: Reel Desk
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['reel-desk/**', '.github/workflows/reel-desk.yml']
+  pull_request:
+    paths: ['reel-desk/**', '.github/workflows/reel-desk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: reel-desk
+
+jobs:
+  linux:
+    name: Linux — API, render, simulated UI, Chromium
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - run: python test_smoke.py
+      - run: node test_ui.mjs
+      - name: Browser test (Playwright Chrome, which plays H.264)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chrome
+          node test_browser.mjs
+        env:
+          REEL_DESK_BROWSER_CHANNEL: chrome
+
+  windows:
+    name: Native Windows — launcher interpreter, API, render
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.10' }
+      - name: FFmpeg (full build with libx264, drawtext and libass)
+        run: choco install ffmpeg-full -y --no-progress
+      - run: ffmpeg -hide_banner -version
+      - run: python test_smoke.py
