@@ -280,11 +280,13 @@ def run_tests(c, m, ws):
     skill = ROOT / "skill" / "reel-desk-copy" / "scripts"
     zpath = ws.parent / "export é.zip"
     zpath.write_bytes(c.req(f"/api/project/{pid}/export.zip"))
-    py = lambda *a: subprocess.run([sys.executable, str(skill / a[0]), *map(str, a[1:])], capture_output=True,
+    # A legacy console encoding (as on Windows) must not break or garble the Unicode titles and transcripts.
+    legacy = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+    py = lambda *a: subprocess.run([sys.executable, str(skill / a[0]), *map(str, a[1:])], capture_output=True, env=legacy,
                                    text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=60)
     r = py("brief.py", zpath)
     check("skill brief lists both clips with their words", r.returncode == 0 and "## Clip 1" in r.stdout and
-          "## Clip 2" in r.stdout and "Transcript: " in r.stdout and "9:16 1080x1920" in r.stdout, r.stdout + r.stderr)
+          "## Clip 2" in r.stdout and "Transcript: " in r.stdout and "9:16 1080x1920" in r.stdout and "最初の三秒" in r.stdout, r.stdout + r.stderr)
     good = {"clips": [{"clip": n, "hook": f"Hook number {n}", "title": f"Title {n} — café", "caption": "Line one.\nLine two.",
                        "hashtags": ["#reels", "#café_talk"]} for n in (1, 2)]}
     bad = {"clips": [{"clip": 1, "hook": "x" * 61, "title": "t", "caption": "c", "hashtags": ["no hash"]},

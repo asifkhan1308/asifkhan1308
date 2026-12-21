@@ -6,6 +6,11 @@ from pathlib import Path
 
 MAX_BYTES = 20 * 1024 * 1024
 
+# Windows consoles default to a legacy code page that can't print most transcripts; always write UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 
 def load(path):
     p = Path(path)
