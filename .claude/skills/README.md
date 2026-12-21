@@ -16,3 +16,7 @@ Copied from third-party repos. Each folder keeps its upstream license.
 | ascii-rest | https://github.com/bas3line/ascii | c0db8a4 |
 | pixelcore | https://github.com/xikhar/pixelcore | 8c77ab4 |
 | anatomy | https://github.com/wheresryan22/anatomy | 1482e84 |
+
+## Trimmed
+
+To save space, the built HTML and PDF files under `anatomy/examples/` and the GIF and MP4 sample loops under `pixelcore/assets/gallery/` are left out. Run `node examples/<name>/build.mjs` from the anatomy folder to rebuild the HTML; the PDFs and loops are in the source repos.
