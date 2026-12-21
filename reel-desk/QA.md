@@ -1,6 +1,6 @@
 # Reel Desk 1.0 verification record
 
-Date: 2026-12-21. Build: 1.0.0. Environment: Linux (container), Python 3.13, FFmpeg 6.1.1, Node 22, Chromium (Playwright build, plays H.264).
+Date: 2026-12-21. Build: 1.1.0. Environment: Linux (container), Python 3.13, FFmpeg 6.1.1, Node 22, Chromium (Playwright build, plays H.264).
 Everything below was run against generated media. No third-party footage was used, and no test touches the network.
 
 ## Automated: `python test_smoke.py` (87 checks, about 15 s)
@@ -36,7 +36,7 @@ Signals suggestions for targets 5 s (×5), 8 s (×3) and 12 s (×3): every clip 
 
 ## Release package
 
-`python tools/build_release.py` builds `ETERNLDRAFT-Reel-Desk-1.0.0.zip` (29 files, about 1.9 MB, including the sample video and SRT), writes a SHA-256 file, extracts the ZIP into a fresh folder, and runs `test_smoke.py` and `Start-Reel-Desk.sh --check` from that extracted copy. `.bat`/`.ps1` files are CRLF in the ZIP; `.sh`/`.command` carry executable bits.
+`python tools/build_release.py` builds `ETERNLDRAFT-Reel-Desk-1.1.0.zip` (38 files, about 1.9 MB, including the copy skill, including the sample video and SRT), writes a SHA-256 file, extracts the ZIP into a fresh folder, and runs `test_smoke.py` and `Start-Reel-Desk.sh --check` from that extracted copy. `.bat`/`.ps1` files are CRLF in the ZIP; `.sh`/`.command` carry executable bits.
 
 ## Visual checks (by eye, from rendered frames and screenshots)
 
@@ -61,3 +61,11 @@ With `faster-whisper` 1.2.1 installed in a virtual environment: `--check` report
 3. Test transcription with the tiny model on a normal connection.
 4. Fill in and get legal review of `LICENSE.txt`; set the price, checkout link and support email on the sales page.
 5. Decide on code signing. Unsigned scripts trigger SmartScreen/Gatekeeper prompts; the README explains them.
+6. Upload `reel-desk-copy-skill.zip` to a Claude account as a custom skill and run it once on a real export.
+
+
+## 1.1.0: Claude copy skill
+- `test_smoke.py` (now 92 checks) adds: the JSON report numbers clips and carries their spoken words; `brief.py` reads a real export ZIP; `sheet.py` rejects over-long hooks, bad hashtags, unknown clips and missing clips without writing anything; it writes one CSV row per exported file and keeps Unicode in the Markdown sheet.
+- End-to-end run on the bundled sample: import → SRT → transcript suggestions → 9:16 render → export ZIP → brief → copy written to the skill's rules → sheet checked and written. Kept as `skill/reel-desk-copy/examples/`.
+- `build_release.py` also builds `reel-desk-copy-skill.zip` and checks its `SKILL.md` front matter.
+- Not verified here: uploading the skill ZIP to a Claude account and running it there (no account access from this environment). Do this once before advertising the bonus.

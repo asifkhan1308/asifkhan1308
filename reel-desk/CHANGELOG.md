@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (2026-12-21)
+
+**New**
+- Bonus Claude skill, *Reel Desk copy* (`skill/reel-desk-copy`, also shipped as `reel-desk-copy-skill.zip`): give Claude your export ZIP or `report.json` and it writes an on-screen hook, title, caption and hashtags for every clip from what is said in it, checks lengths and hashtags, and saves a posting sheet (CSV + Markdown). Optional; Reel Desk itself stays offline.
+- The JSON report now numbers each clip and includes the transcript text spoken inside it.
+
 ## 1.0.0 (2026-12-21)
 
 The first complete release: a rebuilt editor, engine and workflow.

@@ -109,6 +109,7 @@ th{color:var(--dim);font-weight:600;font-size:13px}
 <p>In the <b>Exports</b> tab, <b>Render kept clips</b> renders every kept clip in every ticked format; <b>Render selected clip</b> renders just one. Renders run one at a time in a queue that shows progress; you can cancel a queued or running job and keep editing meanwhile.</p>
 <p>Each finished file is checked before it is shown: size, codec, duration, audio presence and a full decode pass. The card lists those checks. Then you can preview it with the platform safe-zone guides, download the MP4 (and SRT), or delete it.</p>
 <p><b>Download all (ZIP)</b> bundles every render with its captions and a report. <b>Report .csv</b> and <b>.json</b> list each clip's times, reason, title and files, which is handy for a spreadsheet or a client. <b>Open folder</b> opens the outputs folder on this computer.</p>
+<p><b>Posting copy (optional).</b> Reel Desk ships with a Claude skill, <i>Reel Desk copy</i>, in the <code>skill</code> folder. Give Claude your ZIP or <code>report.json</code> and it writes a hook, title, caption and hashtags for each clip from that clip's transcript, then saves a posting sheet (CSV and Markdown). The report includes each clip's transcript text, so import subtitles or transcribe first. This step runs in Claude, not in Reel Desk, and shares the report text with Claude (never the videos).</p>
 
 <h2 id="keys">9. Keyboard shortcuts</h2>
 <p>Shortcuts work when you are not typing in a field. Press <kbd>?</kbd> in the editor to see them.</p>

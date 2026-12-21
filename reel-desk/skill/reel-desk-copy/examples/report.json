@@ -1,0 +1,81 @@
+{
+  "app": "Reel Desk 1.0.0",
+  "generated": "2026-12-21T12:44:20",
+  "project": "Reel-Desk-Sample",
+  "source": {
+    "name": "Reel-Desk-Sample.mp4",
+    "meta": {
+      "duration": 45.033,
+      "width": 1280,
+      "height": 720,
+      "fps": 30.0,
+      "has_audio": true,
+      "video_codec": "h264",
+      "audio_codec": "aac",
+      "audio_channels": 2,
+      "rotated": false
+    }
+  },
+  "clips": [
+    {
+      "clip": 1,
+      "start": 29.483,
+      "end": 41.779,
+      "label": "",
+      "reason": "“Short clips work when they start on a clean sentence and end on a pause. Every export…” — 3 sentences, 2.5 words/s, voice-like audio 80%, starts and ends on sentence boundaries.",
+      "method": "transcript",
+      "score": 74,
+      "keep": true,
+      "title": "",
+      "transcript": "Short clips work when they start on a clean sentence and end on a pause. Every export is checked before it is marked as done. And nothing ever leaves your computer."
+    },
+    {
+      "clip": 2,
+      "start": 3.9,
+      "end": 17.877,
+      "label": "",
+      "reason": "“Most editors lose hours hunting for the best moments in a long recording. Reel Desk…” — 3 sentences, 2.4 words/s, voice-like audio 93%, starts and ends on sentence boundaries.",
+      "method": "transcript",
+      "score": 72,
+      "keep": true,
+      "title": "",
+      "transcript": "Most editors lose hours hunting for the best moments in a long recording. Reel Desk measures the audio and the picture, then suggests ranges with a reason for each one. You stay in control."
+    }
+  ],
+  "exports": [
+    {
+      "file": "Reel-Desk-Sample-01-9x16-3f21.mp4",
+      "clip": 1,
+      "source_in": 29.483,
+      "source_out": 41.779,
+      "duration": 12.3,
+      "aspect": "9:16",
+      "size": "720x1280",
+      "preset": "clean",
+      "framing": "crop",
+      "title": "",
+      "captions": 3,
+      "sidecar_srt": false,
+      "audio": "aac",
+      "bytes": 647121,
+      "verified": "dimensions, codec, duration, audio, full decode"
+    },
+    {
+      "file": "Reel-Desk-Sample-02-9x16-1096.mp4",
+      "clip": 2,
+      "source_in": 3.9,
+      "source_out": 17.877,
+      "duration": 13.967,
+      "aspect": "9:16",
+      "size": "720x1280",
+      "preset": "clean",
+      "framing": "crop",
+      "title": "",
+      "captions": 3,
+      "sidecar_srt": false,
+      "audio": "aac",
+      "bytes": 937327,
+      "verified": "dimensions, codec, duration, audio, full decode"
+    }
+  ]
+}

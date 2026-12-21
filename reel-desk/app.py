@@ -25,7 +25,7 @@ import transcribe
 from jobs import Jobs
 from workspace import ID, VIDEO_EXTS, Workspace, clean_clips, clean_cues, clean_settings
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 STATIC = {"/": "index.html", "/app.js": "app.js", "/app.css": "app.css", "/guide": "guide.html", "/icon.svg": "icon.svg"}
@@ -144,6 +144,12 @@ def make_render(pid, clip_id, aspect):
     return work
 
 
+def clip_words(doc, clip):
+    """The transcript lines spoken inside a clip, for the report (empty when the project has no transcript)."""
+    lines = [c["text"] for c in doc.get("transcript") or [] if c["end"] > clip["start"] + .05 and c["start"] < clip["end"] - .05]
+    return " ".join(" ".join(lines).split())
+
+
 def build_report(doc):
     rows = []
     for o in doc["outputs"]:
@@ -155,7 +161,8 @@ def build_report(doc):
                      "verified": ", ".join(o["verified"])})
     report = {"app": f"Reel Desk {VERSION}", "generated": time.strftime("%Y-%m-%dT%H:%M:%S"), "project": doc["name"],
               "source": {k: doc["source"][k] for k in ("name", "meta")},
-              "clips": [{k: c[k] for k in ("start", "end", "label", "reason", "method", "score", "keep", "title")} for c in doc["clips"]],
+              "clips": [{"clip": i, **{k: c[k] for k in ("start", "end", "label", "reason", "method", "score", "keep", "title")},
+                         "transcript": clip_words(doc, c)} for i, c in enumerate(doc["clips"], 1)],
               "exports": rows}
     buf = io.StringIO()
     if rows:

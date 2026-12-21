@@ -1,4 +1,4 @@
-# ETERNLDRAFT Reel Desk 1.0
+# ETERNLDRAFT Reel Desk 1.1
 
 **Long video in. Short clips out. On your own computer.**
 
@@ -21,6 +21,7 @@ There is no account, no upload, no subscription and no paid API. The app runs as
 | **Audio** | Optional even loudness (about −14 LUFS) and click-free fades. |
 | **Verified exports** | Each file is checked for size, codec, duration, audio presence and a full decode pass before it is listed. Download single files, a ZIP of everything with captions, or a CSV/JSON report. |
 | **Projects** | Every import is a project that saves automatically; switch between projects at any time. |
+| **Posting copy (bonus)** | An optional Claude skill turns your export into a posting sheet: a hook, title, caption and hashtags for each clip, written from what is said in it. See [skill/reel-desk-copy](skill/reel-desk-copy/README.md). |
 | **Private by design** | No telemetry, no remote fonts or scripts, loopback only, cross-site requests refused. |
 
 ## Requirements
@@ -68,6 +69,7 @@ Open **Guide** in the app (or `web/guide.html`) for the full walkthrough. In sho
 3. **Refine:** trim on the timeline, drag the crop frame, add a title, untick clips you don't want.
 4. **Output:** tick the formats and choose quality, look, audio, captions and brand.
 5. **Export:** press *Render kept clips*, then download files, the ZIP, or the report.
+6. **Write the posts (optional):** give the ZIP to Claude with the bundled *Reel Desk copy* skill to get a hook, title, caption and hashtags for each clip. Install steps are in [skill/reel-desk-copy/README.md](skill/reel-desk-copy/README.md).
 
 Keyboard: <kbd>Space</kbd> play, <kbd>J</kbd>/<kbd>L</kbd> ±1 s, <kbd>←</kbd>/<kbd>→</kbd> frame step, <kbd>I</kbd>/<kbd>O</kbd> set in/out, <kbd>N</kbd> new clip, <kbd>K</kbd> keep, <kbd>R</kbd> render, <kbd>?</kbd> all shortcuts.
 
@@ -100,7 +102,7 @@ Command-line options: `--port N` (default: any free port), `--workspace PATH`, `
 
 ## Honest limits
 
-Reel Desk measures; it does not watch or understand your video. Signals mode doesn't know *what* is being said, only how the audio and picture behave. Transcript mode is only as good as your transcript. There is no face tracking, auto-reframing, B-roll, music library, virality score or direct posting. Review every clip before you publish, and only process media you have the rights to use.
+Reel Desk measures; it does not watch or understand your video. Signals mode doesn't know *what* is being said, only how the audio and picture behave. Transcript mode is only as good as your transcript. There is no face tracking, auto-reframing, B-roll, music library, virality score or direct posting. Review every clip before you publish, and only process media you have the rights to use. The optional copy skill runs in Claude, not in Reel Desk: using it shares the report (clip times, titles and transcript text) with Claude, never the videos, and its copy is a draft to edit.
 
 ## For developers
 

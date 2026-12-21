@@ -4,6 +4,7 @@ Generates its own media with FFmpeg (wide, portrait-silent, rotated-phone, mono,
 app the way a user does, and drives the HTTP API: import, analysis, suggestions, transcript, renders in every
 format, verification, exports, brand kit, cancel, security checks and quit. Run: python test_smoke.py
 """
+import csv
 import http.client
 import io
 import json
@@ -266,11 +267,40 @@ def run_tests(c, m, ws):
     check("CSV report lists every file", csv_text.count(".mp4") == 4 and "Première" in csv_text)
     rep = c.req(f"/api/project/{pid}/report.json")
     check("JSON report lists exports and clips", len(rep["exports"]) == 4 and len(rep["clips"]) == 2)
+    check("JSON report carries each clip's number and spoken words",
+          [c["clip"] for c in rep["clips"]] == [1, 2] and all(isinstance(c["transcript"], str) for c in rep["clips"])
+          and any(c["transcript"] for c in rep["clips"]), rep["clips"])
     z = zipfile.ZipFile(io.BytesIO(c.req(f"/api/project/{pid}/export.zip")))
     names = z.namelist()
     check("ZIP has 4 MP4s, 4 SRTs and both reports", sum(n.endswith(".mp4") for n in names) == 4 and
           sum(n.endswith(".srt") for n in names) == 4 and "report.csv" in names and "report.json" in names, names)
     check("ZIP passes integrity test", z.testzip() is None)
+
+    print("copy skill", flush=True)
+    skill = ROOT / "skill" / "reel-desk-copy" / "scripts"
+    zpath = ws.parent / "export é.zip"
+    zpath.write_bytes(c.req(f"/api/project/{pid}/export.zip"))
+    py = lambda *a: subprocess.run([sys.executable, str(skill / a[0]), *map(str, a[1:])], capture_output=True,
+                                   text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=60)
+    r = py("brief.py", zpath)
+    check("skill brief lists both clips with their words", r.returncode == 0 and "## Clip 1" in r.stdout and
+          "## Clip 2" in r.stdout and "Transcript: " in r.stdout and "9:16 1080x1920" in r.stdout, r.stdout + r.stderr)
+    good = {"clips": [{"clip": n, "hook": f"Hook number {n}", "title": f"Title {n} — café", "caption": "Line one.\nLine two.",
+                       "hashtags": ["#reels", "#café_talk"]} for n in (1, 2)]}
+    bad = {"clips": [{"clip": 1, "hook": "x" * 61, "title": "t", "caption": "c", "hashtags": ["no hash"]},
+                     {"clip": 9, "hook": "h", "title": "t", "caption": "c", "hashtags": ["#a"]}]}
+    (ws.parent / "bad.json").write_text(json.dumps(bad), encoding="utf-8")
+    (ws.parent / "good.json").write_text(json.dumps(good, ensure_ascii=False), encoding="utf-8")
+    r = py("sheet.py", zpath, ws.parent / "bad.json", ws.parent / "sheet-bad")
+    check("skill rejects over-long hooks, bad hashtags, unknown and missing clips",
+          r.returncode == 1 and "60" in r.stdout and "hashtags must be" in r.stdout and "clip 9" in r.stdout
+          and "clip 2: no copy written" in r.stdout and not (ws.parent / "sheet-bad").exists(), r.stdout + r.stderr)
+    (ws.parent / "report.json").write_text(json.dumps(rep, ensure_ascii=False), encoding="utf-8")
+    r = py("sheet.py", ws.parent / "report.json", ws.parent / "good.json", ws.parent / "sheet")
+    rows = list(csv.DictReader(io.StringIO((ws.parent / "sheet" / "posting-sheet.csv").read_text("utf-8-sig"))))
+    check("skill writes one posting row per exported file", r.returncode == 0 and len(rows) == 4 and
+          all(x["file"].endswith(".mp4") and x["hashtags"] == "#reels #café_talk" for x in rows), r.stdout + r.stderr)
+    check("skill Markdown sheet keeps Unicode", "Title 1 — café" in (ws.parent / "sheet" / "posting-sheet.md").read_text("utf-8"))
 
     print("brand kit", flush=True)
     check("non-PNG logo rejected", "PNG" in c.req("/api/brand/logo", b"GIF89a....", name="logo.png", code=400)["error"])

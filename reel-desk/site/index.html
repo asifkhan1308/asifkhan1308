@@ -159,6 +159,7 @@ footer .sp{flex:1}
     <div class="feat"><b>Render queue</b><span>Progress and cancel for every job; keep editing while it works.</span></div>
     <div class="feat"><b>Reports and ZIP</b><span>CSV/JSON of every clip and file; one ZIP with all renders and captions.</span></div>
     <div class="feat"><b>Projects and shortcuts</b><span>Autosaved projects and keyboard shortcuts for the whole edit.</span></div>
+    <div class="feat"><b>Bonus: posting copy with Claude</b><span>An included Claude skill turns your export into a hook, title, caption and hashtags per clip, written from what's said in it. Optional, and it runs in Claude, not in Reel Desk.</span></div>
   </div>
 </section>
 
@@ -184,7 +185,7 @@ footer .sp{flex:1}
   <h2 id="priceh">Pay once. Use it on your computer.</h2>
   <div class="price">
     <div class="plan">
-      <div class="eyebrow">Reel Desk 1.0 · single user</div>
+      <div class="eyebrow">Reel Desk 1.1 · single user</div>
       <!-- SELLER: set your price -->
       <p class="amt">$39 <small>one-time</small></p>
       <ul>
@@ -192,6 +193,7 @@ footer .sp{flex:1}
         <li>Commercial use of everything you make</li>
         <li>Free 1.x updates</li>
         <li>Setup guide, Windows FFmpeg installer, offline user guide</li>
+        <li>Bonus Claude skill for writing each clip's post</li>
       </ul>
       <!-- SELLER: replace href with your checkout link -->
       <a class="btn primary" href="#" aria-label="Buy Reel Desk (checkout link)">Buy Reel Desk</a>
@@ -213,6 +215,7 @@ footer .sp{flex:1}
   <h2 id="faqh">Questions</h2>
   <details><summary>Does any of my video get uploaded?</summary><p>No. Reel Desk runs a small service bound to 127.0.0.1, so only your own computer can reach it. It sends no telemetry and loads no remote fonts or scripts. The only optional network use is downloading a speech model, and only when you press that button.</p></details>
   <details><summary>How does it pick clips without AI?</summary><p>It measures the audio every 50 ms (loudness and how much it fluctuates, which separates speech from music and silence), finds pauses and scene cuts, and ranks windows that are mostly speech and start and end cleanly. With a transcript, it ranks whole-sentence passages by speaking density and your keyword. Every suggestion lists what was measured.</p></details>
+  <details><summary>What is the Claude skill, and do I need it?</summary><p>It's an optional bonus. Add it to Claude, give Claude your Reel Desk export, and it writes a hook, title, caption and hashtags for each clip from what's said in it, then saves a posting sheet you can edit or load into a scheduler. It needs a Claude account with skills and code execution, and it shares the report text (clip times, titles, transcript) with Claude, never your videos. Reel Desk works fully without it.</p></details>
   <details><summary>Do I need a transcript?</summary><p>No. Signals and Even modes work without one. Captions and Transcript mode need an SRT/VTT file (most recorders and caption services export one) or the optional offline transcription add-on.</p></details>
   <details><summary>Which platforms can I post the clips to?</summary><p>Any that accept MP4: the 9:16 files suit Reels, Shorts and TikTok; 1:1 and 4:5 suit feeds; 16:9 suits YouTube and LinkedIn. Safe-zone guides help keep titles clear of app overlays.</p></details>
   <details><summary>Is it hard to install?</summary><p>It's two free prerequisites (Python and FFmpeg) and a double-click. On Windows, the included Install-FFmpeg helper sets up FFmpeg for you and asks first. The app checks your setup and tells you exactly what is missing.</p></details>

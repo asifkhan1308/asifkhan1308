@@ -22,6 +22,9 @@ FILES = ["app.py", "engine.py", "analysis.py", "captions.py", "workspace.py", "j
          "README.md", "CHANGELOG.md", "LICENSE.txt", "THIRD-PARTY.md", "QA.md",
          "make_sample.py", "test_smoke.py", "test_browser.mjs"]
 WEB = ["index.html", "app.js", "app.css", "guide.html", "icon.svg"]
+SKILL = "skill/reel-desk-copy"
+SKILL_FILES = ["SKILL.md", "README.md", "scripts/_report.py", "scripts/brief.py", "scripts/sheet.py",
+               "examples/report.json", "examples/copy.json", "examples/posting-sheet.md", "examples/posting-sheet.csv"]
 EXECUTABLE = {".sh", ".command"}
 CRLF = {".bat", ".ps1"}
 
@@ -32,7 +35,8 @@ def main(dist):
     sample = ROOT / "samples" / "Reel-Desk-Sample.mp4"
     subprocess.run([sys.executable, str(ROOT / "make_sample.py"), str(sample)], check=True)
     entries = [(ROOT / f, f) for f in FILES] + [(ROOT / "web" / f, f"web/{f}") for f in WEB] + \
-              [(sample, "samples/Reel-Desk-Sample.mp4"), (sample.with_suffix(".srt"), "samples/Reel-Desk-Sample.srt")]
+              [(sample, "samples/Reel-Desk-Sample.mp4"), (sample.with_suffix(".srt"), "samples/Reel-Desk-Sample.srt")] + \
+              [(ROOT / SKILL / f, f"{SKILL}/{f}") for f in SKILL_FILES]
     out = dist / f"{NAME}.zip"
     out.unlink(missing_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
@@ -48,6 +52,21 @@ def main(dist):
     digest = hashlib.sha256(out.read_bytes()).hexdigest()
     (dist / f"{NAME}.zip.sha256").write_text(f"{digest}  {out.name}\n")
     print(f"built {out} ({out.stat().st_size / 1e6:.1f} MB) sha256 {digest}")
+
+    # The Claude skill also ships on its own, as the folder Claude expects inside a ZIP.
+    skill_zip = dist / "reel-desk-copy-skill.zip"
+    skill_zip.unlink(missing_ok=True)
+    with zipfile.ZipFile(skill_zip, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in SKILL_FILES:
+            info = zipfile.ZipInfo(f"reel-desk-copy/{f}", date_time=(2026, 12, 21, 9, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o100644 << 16
+            z.writestr(info, (ROOT / SKILL / f).read_bytes())
+    with zipfile.ZipFile(skill_zip) as z:
+        assert z.testzip() is None and "reel-desk-copy/SKILL.md" in z.namelist()
+        head = z.read("reel-desk-copy/SKILL.md").decode()
+        assert head.startswith("---\nname: reel-desk-copy\ndescription: "), "SKILL.md front matter"
+    print(f"built {skill_zip}")
 
     with tempfile.TemporaryDirectory(prefix="reeldesk release ") as tmp:
         with zipfile.ZipFile(out) as z:
