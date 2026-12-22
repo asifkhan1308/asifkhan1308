@@ -23,7 +23,7 @@ One repository holds both the software and the website: the editor in `kaatchat/
 None. Platform code sits behind `src/platform/desktop.ts` (the adapter: keys, files, updates), which is `null` on the web; Electron APIs reach the page only through `desktop/preload.cjs`. The web bundle contains no `fs`, `child_process` or `ipcRenderer`. Media decode and encode use WebCodecs (Mediabunny) in both builds.
 
 ### Missing to ship
-- **kaatchat-website.vercel.app** still serves the 30 September upload: `/editor` there returns 404. Either connect that project to this repository (Root Directory `kaatchat`) or move the domain to **asifkhan1308-kaatchat**, which already serves the full site and editor.
+- **Live address:** the website and editor are live at **https://kaatchat.vercel.app** (editor at `/editor/`, `/studio` redirects there), deployed automatically from `main`. The old `kaatchat-website.vercel.app` project was removed; that address no longer resolves.
 - **Supabase → Authentication → URL Configuration:** Site URL and Redirect URLs for `/editor/` (see `docs/CLOUD.md`).
 - **Code signing:** Windows (Authenticode) and Apple notarisation, both paid.
 - **Native iOS build:** needs a Mac with Xcode and an Apple Developer account (`docs/IOS.md`).
