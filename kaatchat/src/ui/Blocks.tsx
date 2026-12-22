@@ -67,7 +67,7 @@ export function Blocks({ onUse, disabled }: { onUse: (request: string) => void; 
           style={{ padding: 10, gap: 6 }}
           onSubmit={(e) => {
             e.preventDefault();
-            const text = pending.text.trim().replace(/["“”]/g, '');
+            const text = pending.text.trim().replace(/["“”]/g, ''); // apostrophes are kept
             if (!text) return;
             onUse(pending.block.request.replace('{text}', text));
             setPending(null);

@@ -25,3 +25,11 @@ describe('titles from Ask', () => {
     expect(lt.commands[0]).toMatchObject({ type: 'add_text', text: 'Asif Khan', position: 'lower-third' });
   });
 });
+
+describe('title text with an apostrophe', () => {
+  it('keeps "It\'s ready" whole inside double quotes; single quotes still work', () => {
+    expect(rulePlan('Add a title saying "It\'s ready"', view, {}, 2)!.commands[0]).toMatchObject({ type: 'add_text', text: "It's ready" });
+    expect(rulePlan("add a title 'Hello there'", view, {}, 2)!.commands[0]).toMatchObject({ type: 'add_text', text: 'Hello there' });
+    expect(rulePlan('Add a title saying “Big news”', view, {}, 2)!.commands[0]).toMatchObject({ type: 'add_text', text: 'Big news' });
+  });
+});
