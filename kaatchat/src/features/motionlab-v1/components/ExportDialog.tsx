@@ -6,14 +6,15 @@ import { exportProjectToVideo } from '../engine/exportVideo';
 import { exportProjectToGif, GIF_FPS, GIF_WIDTHS } from '../engine/exportGif';
 import { composeFrameBlurred, ensureTextFonts, textsOf } from '../engine/compose';
 import { seekMediaForExport } from '../engine/mediaSync';
+import { neededMediaKeys } from '../engine/mediaSlots';
 
 export default function V1ExportDialog({ onClose }: { onClose: () => void }) {
   useLang();
   const project = useV1((s) => s.project);
-  const mediaBy = useMediaElements(project.assets);
+  const mediaBy = useMediaElements(project.assets, project.layers);
   // Render only once every linked asset has decoded; otherwise early frames
   // would bake placeholder tiles into the file.
-  const mediaReady = project.assets.filter((a) => a.url).every((a) => mediaBy.has(a.id));
+  const mediaReady = neededMediaKeys(project.layers, project.assets).every((k) => mediaBy.has(k));
   const [format, setFormat] = useState<'mp4' | 'webm' | 'gif'>('mp4');
   const [gifWidth, setGifWidth] = useState<number>(Math.min(480, project.composition.width));
   const [gifFps, setGifFps] = useState<number>(15);

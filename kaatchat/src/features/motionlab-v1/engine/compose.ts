@@ -2,6 +2,7 @@ import type { Asset, BlendMode, Effects, Layer, Project, Transform, V2 } from '.
 import { BLEND_MODES } from '../types';
 import { worldMatrix } from './matrix';
 import { resolveAnimated } from './interp';
+import { elementFor } from './mediaSlots';
 
 /* Resolve effects into a CSS filter string + the two overlay amounts
  * (vignette, grain) that are drawn separately in composition space. */
@@ -62,7 +63,7 @@ export const isLayerActive = (layer: Layer, time: number) =>
   layer.visible && time >= layer.startTime && time <= layer.startTime + layer.duration;
 
 export interface ComposeOptions {
-  /** Pre-resolved HTMLImageElement / HTMLVideoElement for each asset id. */
+  /** Pre-resolved HTMLImageElement / HTMLVideoElement for each asset id, plus a private one under a layer id for video layers that overlap another layer of the same asset. */
   mediaBy?: Map<string, HTMLImageElement | HTMLVideoElement>;
   /** Backing pixels per composition pixel when the caller has scaled the
    *  context (reduced-resolution preview). Keeps blur radii consistent. */
@@ -557,7 +558,7 @@ function drawMedia(
 ) {
   const asset = assets.find((a) => a.id === layer.assetId);
   if (!asset || asset.kind === 'audio') return; // sound only — nothing to draw
-  const el = mediaBy?.get(layer.assetId);
+  const el = elementFor(mediaBy, layer);
   if (!el) {
     // Placeholder tile when media isn't loaded yet so the layer is still visible.
     ctx.fillStyle = 'rgba(255,255,255,0.08)';

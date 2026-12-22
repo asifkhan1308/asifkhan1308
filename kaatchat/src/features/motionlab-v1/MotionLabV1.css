@@ -1127,6 +1127,9 @@
 .v1-canvas-handles, .v1-sel-body, .v1-sel-handle, .v1-tl-clip, .v1-tl-ruler, .v1-tl-workarea, .v1-tl-marker { touch-action: none; }
 @media (pointer: coarse) { .v1-tool { min-height: 44px; } }
 
+/* The ⋯ canvas-settings toggle only exists on phones. */
+.v1-more-btn { display: none; }
+
 /* ─── Phones (≤ 700 px): one scrolling column instead of side-by-side panels.
    Top bar and ✦ Ask wrap; tools become a swipeable strip; the canvas gets the
    full width; Inspector and timeline stack underneath. Wider screens unchanged. */
@@ -1134,7 +1137,12 @@
   .motionlab-v1 { height: auto; min-height: 100dvh; overflow-x: hidden; }
   .v1-topbar { padding-left: 10px; padding-right: 10px; }
   .v1-topbar-left, .v1-topbar-right { flex-wrap: wrap; row-gap: 6px; min-width: 0; }
-  .v1-topbar-right { width: 100%; }
+  .v1-topbar-right { width: 100%; flex-wrap: nowrap; gap: 6px; }
+  .v1-topbar-right .btn-export { margin-left: auto; }
+  /* Secondary canvas controls fold behind the ⋯ button; shortcuts need a keyboard. */
+  .v1-more-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; }
+  .v1-topbar-center:not(.open) { display: none; }
+  .v1-keys-btn { display: none; }
   .project-name-input { width: 110px; min-width: 0; }
   .v1-ai-bar { flex-wrap: wrap; padding: 8px 10px; }
   .v1-ai-input { flex: 1 1 160px; min-width: 0; }
