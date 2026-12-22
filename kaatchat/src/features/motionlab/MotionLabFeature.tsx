@@ -23,10 +23,12 @@ export default function MotionLabFeature() {
   const [showExport, setShowExport] = useState(false);
   const [showMediaUploader, setShowMediaUploader] = useState(false);
 
+  // Mount only: pick the starting template once, never when the project changes.
   useEffect(() => {
     if (!currentProject) {
       selectTemplate('floating-card');
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

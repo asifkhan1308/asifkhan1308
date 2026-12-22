@@ -1,6 +1,8 @@
+import { useMemo } from 'react';
 import { useEditorStore } from '../store/editorStore';
 import type { Template } from '../types';
 import { categories } from '../templates/registry';
+import { templateThumbnail } from '../engine/thumbnail';
 
 interface SidebarProps {
   templates: Template[];
@@ -32,7 +34,7 @@ export default function Sidebar({ templates, selectedCategory, onSelectCategory 
             className="template-card"
             onClick={() => selectTemplate(template.id)}
           >
-            <div className="template-thumbnail" style={{ backgroundImage: `url(${template.thumbnail})` }} />
+            <TemplateThumb template={template} />
             <div className="template-name">{template.name}</div>
             <div className="template-category">{template.category}</div>
           </div>
@@ -40,4 +42,10 @@ export default function Sidebar({ templates, selectedCategory, onSelectCategory 
       </div>
     </div>
   );
+}
+
+/** The card image: the template's own artwork, else its first look drawn once. */
+function TemplateThumb({ template }: { template: Template }) {
+  const url = useMemo(() => templateThumbnail(template), [template]);
+  return <div className="template-thumbnail" style={url ? { backgroundImage: `url(${url})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} />;
 }

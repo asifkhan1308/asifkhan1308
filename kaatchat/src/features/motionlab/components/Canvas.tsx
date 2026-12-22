@@ -67,7 +67,7 @@ export default function Canvas({ template, project }: CanvasProps) {
     return () => {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
-  }, [isPlaying, template, project.parameters, project.textLayers, project.background, project.aspectRatio, media, loopDur]);
+  }, [isPlaying, template, project.parameters, project.textLayers, project.background, project.aspectRatio, media, loopDur, setCurrentTime]);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
