@@ -9,6 +9,36 @@ const fx = ensureFixtures();
 test.describe('phone width', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 
+  test('Editor: nothing is squeezed, clipped or scrolls sideways', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('input[type=file]').setInputFiles(fx.talk);
+    await expect(page).toHaveURL(/#\/p\//);
+    await expect(page.locator('.asset').first().getByText('Loudness')).toBeVisible();
+
+    const m = await page.evaluate(() => {
+      const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const bar = document.querySelector('.tl-bar')!;
+      const tr = document.querySelector('.transport')!;
+      return {
+        page: document.documentElement.scrollWidth,
+        tlBarOverflow: bar.scrollWidth - bar.clientWidth,
+        transportOverflow: tr.scrollWidth - tr.clientWidth,
+        play: { w: box('.transport .btn.icon').width, h: box('.transport .btn.icon').height },
+        timecode: box('.timecode').height,
+        zoom: box('.tl-bar input[type=range]').height,
+        zoomRight: box('.tl-bar input[type=range]').right,
+      };
+    });
+    expect(m.page).toBeLessThanOrEqual(375);
+    expect(m.tlBarOverflow).toBe(0);          // was 148 px: Mix and Zoom were cut off
+    expect(m.transportOverflow).toBe(0);
+    expect(m.play.w).toBeGreaterThanOrEqual(24); // was squeezed to 20 px
+    expect(m.play.h).toBeGreaterThanOrEqual(24);
+    expect(m.timecode).toBeLessThan(20);      // was wrapping onto two lines
+    expect(m.zoom).toBeGreaterThanOrEqual(24);
+    expect(m.zoomRight).toBeLessThanOrEqual(375);
+  });
+
   test('Studio: canvas settings fold behind ⋯ and the top bar stays short', async ({ page }) => {
     await page.goto('/#/studio');
     const bar = page.locator('.v1-topbar');

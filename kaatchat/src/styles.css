@@ -383,9 +383,15 @@ label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; 
   .hide-sm { display: none !important; }
   .topbar { gap: 4px; padding: 0 8px; }
   .commandbar input { padding-left: 30px; }
-  .transport { gap: 6px; padding: 8px; }
-  .timecode { min-width: 0; font-size: 11px; }
-  .transport .select { max-width: 104px; }
+  /* Transport and timeline toolbar wrap instead of squeezing or scrolling sideways. */
+  .transport { gap: 6px; padding: 8px; flex-wrap: wrap; row-gap: 6px; }
+  .transport .btn.icon { flex: none; min-width: 36px; }
+  .timecode { min-width: 0; font-size: 11px; white-space: nowrap; }
+  .tl-bar { flex-wrap: wrap; row-gap: 6px; padding: 6px 8px; }
+  .tl-bar .spacer { display: none; }
+  .range { min-height: 24px; } /* 24 px minimum touch target (WCAG 2.2 AA) */
+  :root { --timeline-h: 248px; }
+  .transport .select { max-width: 84px; }
   .tl-bar .range { width: 72px !important; }
   .topbar .name { display: none; }
   .page-inner { padding: 16px 16px 48px; }

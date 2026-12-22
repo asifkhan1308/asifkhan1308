@@ -90,7 +90,7 @@ Don't compete on templates or stock. Compete on privacy, plan-then-apply AI and 
 | F5 | Function | Two clips of the same video playing at the same moment share one element (one shows a wrong frame). | `engine/mediaSync.ts` | Medium | **Fixed 22 Dec**: overlapping layers get their own element (`mediaSlots.ts`); 5 unit tests |
 | U1 | UX | The download card offered the Windows installer on phones and Macs, although Mac builds exist. | `ui/Download.tsx` | Medium | **Fixed**: hidden on phones and tablets; Macs get both Mac builds with checksums |
 | U2 | UX | Three overlapping names: "Studio" (Home) = "MOTIONLAB" (its own header); "Motion Design" is a second motion tool; the editor's AI panel is also called "AI Studio". | Home nav, Studio top bar | Medium | Open: product decision (see roadmap) |
-| U3 | UX | Studio and Editor below 430 px: top bar wraps to 3 rows, tool strip scrolls sideways, Ask placeholder truncated. | Studio, Editor | Medium | **Studio fixed 22 Dec** (top bar 191 → 117 px at 375 px; canvas settings behind ⋯). Editor not changed or re-measured: open |
+| U3 | UX | Studio and Editor below 430 px: top bar wraps to 3 rows, tool strip scrolls sideways, Ask placeholder truncated. | Studio, Editor | Medium | **Fixed 22 Dec**: Studio top bar 191 → 117 px at 375 px (canvas settings behind ⋯); Editor transport and timeline toolbars wrap, nothing cut off |
 | U4 | UX | Motion Design template cards are blank except the first. | Motion Design | Low | **Fixed 22 Dec**: cause was `thumbnail: ''` on every template but one; cards now draw the template's own frame (`engine/thumbnail.ts`) |
 | A1 | A11y | Grey "faint" text failed contrast (2.6:1) on every screen (40+ elements). | `styles.css`, `MotionLabV1.css` | High | **Fixed**: tertiary text at 60 % opacity (≥ 4.5:1) |
 | A2 | A11y | Studio project-name field and size/fps selects had no accessible name. | Studio `TopBar.tsx` | High | **Fixed** |
@@ -163,6 +163,7 @@ Baseline first, then a review of the code paths that handle secrets, files and t
 | A5 | Sequence tab is a single button; roving tabindex, arrow keys, Home, End, F2 to rename. Delete moved outside the tab list. | new e2e test; existing test updated |
 | A7 | Checkboxes 24 × 24 px. | new e2e test measures every Settings checkbox |
 | U3 (Studio) | At 700 px and below, size, frame rate, duration, background and motion blur sit behind a ⋯ button (`aria-expanded`). Shortcuts button hidden (needs a keyboard). | top bar 191 → 117 px at 375 px; new e2e test; no overflow |
+| U3 (Editor) | At 560 px and below, the transport and timeline toolbars wrap, so Mix and Zoom are no longer cut off. Play keeps its width, the timecode stays on one line, and the duplicate Split button is hidden. Cost: the preview area is 48 px shorter (526 → 478 px), and the transport takes two rows at 375 px. | at 375 px: timeline toolbar overflow 148 → 0 px, Play 20 → 36 px wide, zoom slider 16 → 24 px tall; new e2e test |
 | U4 | Template cards draw the template itself, mid-animation, on a sample picture. | new e2e test: no blank card |
 | Lint | Two hook-dependency warnings resolved (one is an intentional mount-only effect, now commented). | `npm run lint`: 0 errors, 0 warnings |
 | Dependencies | `npm audit fix` (lockfile only, within existing ranges). | `npm audit`: **0 vulnerabilities**; all tests below re-run after the upgrade |
@@ -170,7 +171,7 @@ Baseline first, then a review of the code paths that handle secrets, files and t
 
 ### After (verified)
 
-`tsc -b` clean · lint 0 errors, 0 warnings · unit **315 passed**, 1 skipped · e2e **83 passed**, 3 skipped, 0 failed · desktop policy tests 11 passed · `npm audit` 0 · production build succeeds.
+`tsc -b` clean · lint 0 errors, 0 warnings · unit **315 passed**, 1 skipped · e2e **84 passed**, 3 skipped, 0 failed · desktop policy tests 11 passed · `npm audit` 0 · production build succeeds.
 
 ### Updated scores
 
@@ -184,10 +185,10 @@ Same categories and weights as section 2. These are judgement calls backed by th
 | Functionality | 8.5 | 8.8 | Overlapping clips of one file now show the right frames. |
 | Technical architecture | 8 | 8 | Unchanged; two motion engines remain. |
 | Performance | 7.5 | 7.5 | Not profiled. Media decode is now cached across edits. |
-| Responsiveness | 7.5 | 7.8 | Studio improved; the Editor below 430 px was not touched. |
+| Responsiveness | 7.5 | 7.8 | Studio and Editor fixed at phone width. Checked in emulated Chromium only, not on real phones. |
 | Accessibility | 8 | 8.5 | Valid tab pattern, 24 px checkboxes. No manual screen-reader test. |
 | Security | 8.5 | 9 | 0 known vulnerabilities, anti-framing and HSTS. Unsigned installers remain (T1). |
-| Reliability | 8 | 8.2 | One more real-world failure mode removed; suite grew to 86 end-to-end and 316 unit tests. |
+| Reliability | 8 | 8.2 | One more real-world failure mode removed; suite grew to 87 end-to-end and 316 unit tests. |
 | Overall product maturity | 7.5 | 7.8 | Still an alpha that is not live (C1). |
 
 **Weighted overall: 7.9 → 8.2 / 10** (functionality, UX and reliability weighted 1.5×).
@@ -199,5 +200,4 @@ Same categories and weights as section 2. These are judgement calls backed by th
 | C1 | Needs the owner: GitHub Pages source, or point the domain at the Vercel project. |
 | T1 | Needs paid certificates. |
 | U2 | Product decision: one name per tool. |
-| U3 (Editor) | Not changed or measured at phone width in this round. |
 | Supabase redirect URLs, native iOS build | Owner and Apple account required (`docs/CLOUD.md`, `docs/IOS.md`). |
