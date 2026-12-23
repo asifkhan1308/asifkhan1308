@@ -14,6 +14,25 @@ async function open(page: Page) {
   return page.getByRole('dialog', { name: 'Export' });
 }
 
+
+// Chromium builds without proprietary codecs (Playwright's on Linux CI) can't
+// encode H.264 or HEVC. There the app must refuse plainly instead of writing a
+// file; where they can, the file is checked.
+async function canEncode(page: Page, codecs: string[], width: number, height: number) {
+  return page.evaluate(async ({ codecs, width, height }) => {
+    for (const codec of codecs) {
+      try {
+        if ((await VideoEncoder.isConfigSupported({ codec, width, height })).supported) return true;
+      } catch {
+        /* not supported */
+      }
+    }
+    return false;
+  }, { codecs, width, height });
+}
+const AVC = ['avc1.640028', 'avc1.4d0028', 'avc1.42001f'];
+const HEVC = ['hvc1.1.6.L93.B0'];
+
 async function save(page: Page, dialog: ReturnType<Page['getByRole']>, name: string) {
   const link = dialog.getByRole('link', { name: 'Save file' });
   await expect(link).toBeVisible({ timeout: 150_000 });
@@ -29,6 +48,10 @@ test('Discord 10 MB preset: a 720p H.264 MP4 under the target size', async ({ pa
   await dialog.getByRole('button', { name: 'Discord 10 MB' }).click();
   await expect(dialog.getByTestId('export-estimate')).toContainText(/about 9(\.\d)? MB/);
   await dialog.getByRole('button', { name: /^Export \d/ }).click();
+  if (!(await canEncode(page, AVC, 1280, 720))) {
+    await expect(dialog.locator('.note.err')).toContainText(/cannot encode 1280×720 AVC/, { timeout: 60_000 });
+    return;
+  }
   const f = await save(page, dialog, 'discord.mp4');
   expect(statSync(f).size).toBeLessThan(10_000_000);
   const info = probe(f);
@@ -42,6 +65,10 @@ test('MOV with a 2× repeat', async ({ page }) => {
   await dialog.getByLabel('Format').selectOption('mov');
   await dialog.getByLabel('Repeat').fill('2');
   await dialog.getByRole('button', { name: /^Export \d/ }).click();
+  if (!(await canEncode(page, [...AVC, ...HEVC], 1920, 1080)) && !(await canEncode(page, [...AVC, ...HEVC], 1280, 720))) {
+    await expect(dialog.locator('.note.err')).toContainText(/cannot encode/, { timeout: 60_000 });
+    return;
+  }
   const mov = probe(await save(page, dialog, 'out.mov'));
   expect(mov.duration).toBeGreaterThan(19.5);
   expect(mov.video).toMatch(/h264|hevc/);
