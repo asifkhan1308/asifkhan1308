@@ -1,34 +1,16 @@
 // Export: decode, compose and encode on this device. Progress is the number
 // of frames actually encoded out of the total.
 
-import {
-  ALL_FORMATS,
-  AudioBufferSource,
-  BlobSource,
-  BufferTarget,
-  CanvasSink,
-  CanvasSource,
-  canEncodeAudio,
-  getFirstEncodableAudioCodec,
-  getFirstEncodableVideoCodec,
-  Input,
-  Mp4OutputFormat,
-  Output,
-  QUALITY_HIGH,
-  QUALITY_MEDIUM,
-  QUALITY_VERY_HIGH,
-  WebMOutputFormat,
-  type AudioCodec,
-  type VideoCodec,
-} from 'mediabunny';
+import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny';
+import { CONTAINERS, encodeFrames, type EncodeResult, type FrameSource, type OutputSettings } from './encode';
 import type { AspectId, Clip, EditView, ProjectIndex } from './types';
 import { ASPECTS } from './types';
 import { clipLength, clipStarts, locate, sequenceDuration } from './timeline';
 import { drawCaption, drawClipFrame, CAPTION_FONT } from './render';
 import { drawOverlay, drawTransition, overlaysAt, transitionWindows } from './motion';
 import { captionCues, cueAt } from './transcript';
-import { TimelineMixer, SAMPLE_RATE } from './mixer';
-import { throwIfAborted, type JobControl } from './jobs';
+import { TimelineMixer } from './mixer';
+import type { JobControl } from './jobs';
 import { media } from './media';
 
 export interface ExportPreset {
@@ -55,17 +37,20 @@ export const EXPORT_PRESETS: ExportPreset[] = [
   { id: 'tt-4k', group: 'TikTok', label: '4K', width: 2160, height: 3840, aspect: '9:16' },
 ];
 
-export type Quality = 'standard' | 'high' | 'max';
+export type { Quality } from './encode';
+export { ensureAacEncoder } from './encode';
 
 export interface ExportOptions {
   width: number;
   height: number;
   fps: number;
-  format: 'mp4' | 'webm';
-  quality: Quality;
+  /** Container, codec, rate control, audio, transparency, repeats. */
+  output: OutputSettings;
   /** 'project' keeps each clip's framing; fit/fill override it. */
   framing: 'project' | 'fit' | 'fill';
   captions: boolean;
+  /** Stills: the timeline time to save. */
+  stillAt?: number;
 }
 
 export function projectExportSize(doc: EditView) {
@@ -76,91 +61,42 @@ export function projectExportSize(doc: EditView) {
 export interface ExportResult {
   blob: Blob;
   fileName: string;
-  videoCodec: VideoCodec;
-  audioCodec: AudioCodec | null;
+  videoCodec: string;
+  audioCodec: string | null;
   width: number;
   height: number;
-  /** Timeline length that was rendered. */
+  /** Timeline length that was rendered (one pass). */
   seconds: number;
-  /** Duration of the finished file, read back from it. */
+  /** Duration of the finished file, read back from it (0 for stills). */
   durationSec: number;
   /** Wall-clock time the export took — not a property of the video. */
   elapsedMs: number;
 }
 
-let aacReady: Promise<void> | null = null;
-/**
- * MP4 audio is AAC. WebCodecs only offers an AAC encoder on some platforms
- * (not Linux Chromium, not Firefox), so when it is missing we register
- * Mediabunny's AAC-LC encoder (FFmpeg's, compiled to WebAssembly). It is loaded
- * on first MP4 export only; a native encoder is always preferred.
- */
-export function ensureAacEncoder(): Promise<void> {
-  aacReady ??= (async () => {
-    if (await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SAMPLE_RATE })) return;
-    const { registerAacEncoder } = await import('@mediabunny/aac-encoder');
-    registerAacEncoder();
-  })().catch((e) => {
-    aacReady = null; // let a later export retry
-    console.warn('AAC encoder unavailable, MP4 audio will use another codec:', e);
-  });
-  return aacReady;
-}
-
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 
-export async function exportProject(doc: EditView, index: ProjectIndex, opts: ExportOptions, ctl: JobControl): Promise<ExportResult> {
-  const started = performance.now();
-  if (doc.clips.length === 0) throw new Error('The timeline is empty — nothing to export.');
-  const missing = [...new Set([...doc.clips.map((c) => c.assetId), ...doc.audio.map((a) => a.assetId)])].filter((id) => !media.get(id));
-  if (missing.length)
-    throw new Error(`${missing.length} media file(s) need relinking before export: ${missing.map((id) => doc.assets[id]?.name).join(', ')}. Your originals are untouched.`);
-
-  const width = even(opts.width);
-  const height = even(opts.height);
+/** The edit as frames: clips, transitions, overlays and captions, plus the mixed sound. */
+async function editSource(doc: EditView, index: ProjectIndex, opts: ExportOptions, width: number, height: number): Promise<FrameSource & { dispose(): void }> {
   const fps = opts.fps;
-  const quality = opts.quality === 'max' ? QUALITY_VERY_HIGH : opts.quality === 'high' ? QUALITY_HIGH : QUALITY_MEDIUM;
-  const vCandidates: VideoCodec[] = opts.format === 'mp4' ? ['avc', 'hevc', 'vp9', 'av1'] : ['vp9', 'vp8', 'av1'];
-  const aCandidates: AudioCodec[] = opts.format === 'mp4' ? ['aac', 'opus'] : ['opus', 'vorbis'];
-  const videoCodec = await getFirstEncodableVideoCodec(vCandidates, { width, height });
-  if (!videoCodec)
-    throw new Error(`This device cannot encode ${width}×${height} ${opts.format.toUpperCase()} video. Try a smaller size or the other format.`);
   const mixer = new TimelineMixer(doc, index);
   const hasAudio = doc.clips.some((c) => doc.assets[c.assetId]?.hasAudio) || doc.audio.length > 0;
-  if (hasAudio && opts.format === 'mp4') await ensureAacEncoder();
-  const audioCodec = hasAudio ? await getFirstEncodableAudioCodec(aCandidates, { numberOfChannels: 2, sampleRate: SAMPLE_RATE }) : null;
-
-  const output = new Output({
-    format: opts.format === 'mp4' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(),
-    target: new BufferTarget(),
-  });
-  const canvas = new OffscreenCanvas(width, height);
-  const ctx = canvas.getContext('2d', { alpha: false })!;
-  const videoSource = new CanvasSource(canvas, { codec: videoCodec, bitrate: quality, keyFrameInterval: 2 });
-  output.addVideoTrack(videoSource, { frameRate: fps });
-  // Explicit stereo bitrates: the generic quality presets give AAC as little as ~80 kb/s.
-  const audioBitrate = opts.quality === 'max' ? 256_000 : opts.quality === 'high' ? 192_000 : 128_000;
-  const audioSource = audioCodec ? new AudioBufferSource({ codec: audioCodec, bitrate: audioBitrate }) : null;
-  if (audioSource) output.addAudioTrack(audioSource);
-
   const cues = opts.captions && doc.captions.enabled ? captionCues(doc, index) : [];
   if (cues.length) await document.fonts?.load(`800 64px ${CAPTION_FONT}`).catch(() => undefined);
   const total = sequenceDuration(doc.clips);
   const totalFrames = Math.max(1, Math.round(total * fps));
   const starts = clipStarts(doc.clips);
-  let framesDone = 0;
-  let samplesDone = 0;
-
   const framedClips: Clip[] = doc.clips.map((c) => (opts.framing === 'project' ? c : { ...c, fit: opts.framing }));
   const windows = transitionWindows(doc.clips, starts);
+  const isStill = opts.output.container === 'png' || opts.output.container === 'jpg';
+  const stillFrame = Math.max(0, Math.min(totalFrames - 1, Math.round((opts.stillAt ?? 0) * fps)));
   const providers = framedClips.map((c, i) => {
-    // Frames this clip contributes, including transition handles either side.
     const inW = windows.find((w) => w.fromIndex === i - 1);
     const outW = windows.find((w) => w.fromIndex === i);
     const from = inW ? inW.start : starts[i];
     const to = outW ? outW.end : starts[i] + clipLength(c);
-    const k0 = Math.max(0, Math.round(from * fps));
-    const k1 = i === doc.clips.length - 1 ? totalFrames : Math.min(totalFrames, Math.round(to * fps) + 1);
+    let k0 = Math.max(0, Math.round(from * fps));
+    let k1 = i === doc.clips.length - 1 ? totalFrames : Math.min(totalFrames, Math.round(to * fps) + 1);
+    if (isStill) [k0, k1] = [Math.max(k0, stillFrame), Math.max(k0, stillFrame) + 1];
     const asset = doc.assets[c.assetId];
     return new FrameProvider(media.get(c.assetId)!, asset.kind === 'image', asset.name, (k) => c.in + (k / fps - starts[i]), asset.duration, k0, k1);
   });
@@ -169,75 +105,82 @@ export async function exportProject(doc: EditView, index: ProjectIndex, opts: Ex
   const scratchB = new OffscreenCanvas(width, height);
   const ctxA = scratchA.getContext('2d', { alpha: false })!;
   const ctxB = scratchB.getContext('2d', { alpha: false })!;
-
-  const flushAudio = async (untilSeconds: number) => {
-    if (!audioSource) return;
-    const until = Math.round(untilSeconds * SAMPLE_RATE);
-    while (samplesDone < until) {
-      const next = Math.min(until, samplesDone + SAMPLE_RATE);
-      const planes = await mixer.render(samplesDone, next, ctl.signal);
-      const ab = new AudioBuffer({ length: next - samplesDone, numberOfChannels: 2, sampleRate: SAMPLE_RATE });
-      ab.copyToChannel(planes[0] as Float32Array<ArrayBuffer>, 0);
-      ab.copyToChannel(planes[1] as Float32Array<ArrayBuffer>, 1);
-      await audioSource.add(ab);
-      samplesDone = next;
-    }
-  };
-
-  await output.start();
-  try {
-    for (let k = 0; k < totalFrames; k++) {
-      throwIfAborted(ctl.signal);
+  // Frames come in order (or wrap round for repeats): a wrap reopens the decoders.
+  let lastK = -1;
+  let current = providers;
+  const reopen = () =>
+    framedClips.map((c, i) => {
+      const p = current[i];
+      p.dispose();
+      const asset = doc.assets[c.assetId];
+      return new FrameProvider(media.get(c.assetId)!, asset.kind === 'image', asset.name, (k) => c.in + (k / fps - starts[i]), asset.duration, p.k0, p.k1);
+    });
+  return {
+    width,
+    height,
+    fps,
+    frames: totalFrames,
+    alpha: false,
+    stillFrame,
+    audio: hasAudio ? (from, to, signal) => mixer.render(from, to, signal) as Promise<Float32Array[]> : null,
+    async draw(ctx, k) {
+      if (k < lastK) current = reopen();
+      lastK = k;
       const t = k / fps;
       const w = windows.find((x) => t >= x.start && t < x.end);
       if (w) {
-        const a = await providers[w.fromIndex].frame(k);
-        const b = await providers[w.fromIndex + 1].frame(k);
+        const a = await current[w.fromIndex].frame(k);
+        const b = await current[w.fromIndex + 1].frame(k);
         drawClipFrame(ctxA, a.src, a.w, a.h, framedClips[w.fromIndex], width, height, k);
         drawClipFrame(ctxB, b.src, b.w, b.h, framedClips[w.fromIndex + 1], width, height, k);
         drawTransition(ctx, w.kind, scratchA, scratchB, (t - w.start) / (w.end - w.start), width, height);
       } else {
-        const i = locate(doc.clips, t)!.index;
-        const f = await providers[i].frame(k);
+        const i = locate(doc.clips, Math.min(t, total - 1e-6))!.index;
+        const f = await current[i].frame(k);
         drawClipFrame(ctx, f.src, f.w, f.h, framedClips[i], width, height, k);
       }
       for (const o of overlaysAt(doc.overlays, t)) drawOverlay(ctx, o, t - o.start, width, height, o.assetId ? imageCache.get(o.assetId) : undefined);
       if (cues.length) drawCaption(ctx, cueAt(cues, t), t, doc.captions.style, width, height, CAPTION_FONT, doc.captions.accent);
-      await videoSource.add(t, 1 / fps);
-      framesDone++;
-      ctl.progress(framesDone / totalFrames, `Frame ${framesDone} of ${totalFrames} · ${videoCodec.toUpperCase()}`);
-      // Release decoders we are done with; keep audio roughly in step with video.
-      providers.forEach((p) => p.releaseBefore(k));
-      if (k % fps === fps - 1) await flushAudio((k + 1) / fps);
-    }
-    await flushAudio(total);
-    throwIfAborted(ctl.signal);
-    ctl.progress(1, 'Finishing file');
-    await output.finalize();
-  } catch (e) {
-    await output.cancel().catch(() => undefined);
-    throw e;
-  } finally {
-    mixer.dispose();
-    providers.forEach((p) => p.dispose());
-    imageCache.forEach((b) => b.close());
-  }
+      current.forEach((p) => p.releaseBefore(k));
+    },
+    dispose() {
+      mixer.dispose();
+      current.forEach((p) => p.dispose());
+      imageCache.forEach((b) => b.close());
+    },
+  };
+}
 
-  const buf = (output.target as BufferTarget).buffer;
-  if (!buf) throw new Error('The encoder produced no data.');
-  const blob = new Blob([buf], { type: opts.format === 'mp4' ? 'video/mp4' : 'video/webm' });
+export async function exportProject(doc: EditView, index: ProjectIndex, opts: ExportOptions, ctl: JobControl): Promise<ExportResult> {
+  const started = performance.now();
+  if (doc.clips.length === 0) throw new Error('The timeline is empty — nothing to export.');
+  const missing = [...new Set([...doc.clips.map((c) => c.assetId), ...doc.audio.map((a) => a.assetId)])].filter((id) => !media.get(id));
+  if (missing.length)
+    throw new Error(`${missing.length} media file(s) need relinking before export: ${missing.map((id) => doc.assets[id]?.name).join(', ')}. Your originals are untouched.`);
+  const width = even(opts.width);
+  const height = even(opts.height);
+  const src = await editSource(doc, index, opts, width, height);
+  let r: EncodeResult;
+  try {
+    r = await encodeFrames(src, opts.output, ctl);
+  } finally {
+    src.dispose();
+  }
   // Report what the file actually holds, not what we intended to write.
-  const check = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
-  const durationSec = await check.computeDuration().finally(() => check.dispose());
+  let durationSec = 0;
+  if (CONTAINERS[opts.output.container].video && ['mp4', 'mov', 'webm'].includes(opts.output.container)) {
+    const check = new Input({ source: new BlobSource(r.blob), formats: ALL_FORMATS });
+    durationSec = await check.computeDuration().finally(() => check.dispose());
+  } else if (opts.output.container === 'gif' || opts.output.container === 'png-seq') durationSec = (src.frames * Math.max(1, opts.output.repeat)) / opts.fps;
   const safe = (doc.name === 'Main edit' ? doc.projectName : `${doc.projectName} ${doc.name}`).replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'kaatchat';
   return {
-    blob,
-    fileName: `${safe} ${width}x${height}.${opts.format}`,
-    videoCodec,
-    audioCodec,
-    width,
-    height,
-    seconds: total,
+    blob: r.blob,
+    fileName: `${safe} ${r.width}x${r.height}.${r.ext}`,
+    videoCodec: r.videoCodec,
+    audioCodec: r.audioCodec,
+    width: r.width,
+    height: r.height,
+    seconds: sequenceDuration(doc.clips),
     durationSec,
     elapsedMs: performance.now() - started,
   };
@@ -258,8 +201,8 @@ class FrameProvider {
     private name: string,
     private sourceAt: (k: number) => number,
     private duration: number,
-    private k0: number,
-    private k1: number,
+    readonly k0: number,
+    readonly k1: number,
   ) {
     this.next = k0;
   }

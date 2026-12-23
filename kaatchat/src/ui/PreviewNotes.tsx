@@ -12,9 +12,46 @@ export interface PreviewNote {
   x: number; // 0..1 across the frame
   y: number; // 0..1 down the frame
   text: string;
+  /** Set on notes that came back from a reviewer's feedback link. */
+  author?: string;
+  /** The reviewer did not point at a spot: the note is about the whole frame. */
+  noSpot?: boolean;
 }
 
 const key = (projectId: string) => `kaatchat.notes.${projectId}`;
+export function loadNotes(projectId: string): PreviewNote[] {
+  return load(projectId);
+}
+/** Add notes (e.g. from a feedback link), skipping ones already here. Returns how many were new. */
+export function addNotes(projectId: string, incoming: PreviewNote[]): number {
+  const cur = load(projectId);
+  const have = new Set(cur.map((n) => n.id));
+  const fresh = incoming.filter((n) => !have.has(n.id));
+  try {
+    localStorage.setItem(key(projectId), JSON.stringify([...cur, ...fresh]));
+  } catch {
+    return 0;
+  }
+  return fresh.length;
+}
+/**
+ * Notes were first kept under the active sequence's id; they belong to the
+ * project (kaatchat.notes.<projectId>). Move any old ones across, once.
+ */
+export function migrateNotes(projectId: string, sequenceIds: string[]) {
+  for (const id of sequenceIds) {
+    if (id === projectId) continue;
+    let old: PreviewNote[];
+    try {
+      if (localStorage.getItem(key(id)) === null) continue;
+      old = load(id);
+      localStorage.removeItem(key(id));
+    } catch {
+      continue;
+    }
+    if (old.length) addNotes(projectId, old);
+  }
+}
 function load(projectId: string): PreviewNote[] {
   try {
     const v = JSON.parse(localStorage.getItem(key(projectId)) ?? '[]') as PreviewNote[];
@@ -36,7 +73,7 @@ export function regionName(x: number, y: number): string {
 
 /** The request Ask receives for a note: the note first, then where and when. */
 export function noteRequest(n: PreviewNote, fps: number): string {
-  return `${n.text.trim()} (at ${fmtTime(n.t, true, fps)}, ${regionName(n.x, n.y)})`;
+  return n.noSpot ? `${n.text.trim()} (at ${fmtTime(n.t, true, fps)})` : `${n.text.trim()} (at ${fmtTime(n.t, true, fps)}, ${regionName(n.x, n.y)})`;
 }
 
 export function PreviewNotes(p: {
@@ -109,8 +146,8 @@ export function PreviewNotes(p: {
         <div key={n.id} className="note-pin" style={{ left: f.left + n.x * f.w, top: f.top + n.y * f.h }}>
           <span className="note-dot mono" aria-hidden>{i + 1}</span>
           <div className="note-card" role="group" aria-label={`Comment ${i + 1}`}>
-            <p>{n.text}</p>
-            <span className="faint tiny mono">{fmtTime(n.t, true, p.fps)} · {regionName(n.x, n.y)}</span>
+            <p>{n.author && <b>{n.author}: </b>}{n.text}</p>
+            <span className="faint tiny mono">{fmtTime(n.t, true, p.fps)} · {n.noSpot ? 'whole frame' : regionName(n.x, n.y)}</span>
             <div className="row" style={{ gap: 4 }}>
               <button type="button" className="btn sm primary" onClick={() => p.onAsk(noteRequest(n, p.fps))}>
                 <Icon name="spark" size={12} /> Ask AI to do this
@@ -145,7 +182,7 @@ export function PreviewNotes(p: {
           {notes.slice().sort((a, b) => a.t - b.t).map((n) => (
             <li key={n.id}>
               <button type="button" className="btn sm ghost mono" onClick={() => p.onSeek(n.t)}>{fmtTime(n.t, false, p.fps)}</button>
-              <span className="ellipsis small">{n.text}</span>
+              <span className="ellipsis small">{n.author && <b>{n.author}: </b>}{n.text}</span>
             </li>
           ))}
         </ol>

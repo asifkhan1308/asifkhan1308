@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<!-- The HyperFrames preview frame. A composition's own inline scripts (its GSAP
+     timeline) run here, so this page allows inline scripts, unlike the editor.
+     Nothing reaches the network: only Kaatchat's own files load. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'" />
+<script src="frame.js"></script>
+</head>
+<body></body>
+</html>

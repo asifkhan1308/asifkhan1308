@@ -4,15 +4,18 @@ import { useShallow } from 'zustand/react/shallow';
 import { useCloud } from '../cloud/useCloud';
 import { Logo } from '../../../ui/bits';
 import ProjectMenu from './ProjectMenu';
+import { WorkspaceSwitch } from '../../../ui/Workspace';
 
 interface Props {
   onExport: () => void;
   onShare?: () => void;
   onCloud?: () => void;
   onKeys?: () => void;
+  /** The video project this composition belongs to, when opened from one. */
+  videoProjectId?: string;
 }
 
-export default function V1TopBar({ onExport, onShare, onKeys, onCloud }: Props) {
+export default function V1TopBar({ onExport, onShare, onKeys, onCloud, videoProjectId }: Props) {
   useLang();
   const cloudLinked = useCloud((s) => !!s.link && !!s.user);
   const others = useCloud(useShallow((s) => s.others));
@@ -41,8 +44,7 @@ export default function V1TopBar({ onExport, onShare, onKeys, onCloud }: Props) 
           <Logo size={22} />
           <span className="brand-name">Kaatchat</span>
         </a>
-        <span className="brand-sep" aria-hidden>/</span>
-        <div className="logo">MOTIONLAB</div>
+        <WorkspaceSwitch current="motion" projectId={videoProjectId} />
         <input
           className="project-name-input"
           aria-label="Project name"

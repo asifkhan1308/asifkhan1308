@@ -5,6 +5,9 @@ One repository holds both the software and the website: the editor in `kaatchat/
 ## Phase 1 — cross-check
 
 ### Completed and working (verified by tests)
+- **HyperFrames workspace — text to animation, After Effects style** (`#/p/<id>/hyperframes`, third tab of the Video | Motion | HyperFrames switch): describe an animation in a sentence and it becomes layers (built-in rules on this device, or your connected AI writing a scene that the same zod schema validates, with one repair round). Panels: Layers, a Viewer in the official `@hyperframes/player` (Apache-2.0), Effect Controls (transform with a stopwatch per property for keyframes, text, shape, timing, in/out animations, eases) and a Timeline (drag bars to move, edges to trim, keyframe diamonds, scrubbable ruler); undo/redo; a Code tab shows the HyperFrames composition (HTML + CSS + GSAP) the layers compile to, editable by hand. **Add to video** renders it on this device (WebM via Mediabunny) into a clip on the project's timeline. GSAP and the HyperFrames runtime are bundled (no CDN); the preview runs in `public/hyperframes/frame.html`, whose own policy allows the composition's inline script but no network. Limits: rendered clips are opaque (no alpha), and images, video, sound and web fonts inside hand-written code are not drawn. Not yet checked inside the Electron app. (`src/engine/hfScene.ts`, `src/ai/hfScene.ts`, `src/ui/HyperFramesWorkspace.tsx`, `src/engine/hfRender.ts`)
+- **One editor, two workspaces:** every project has a **Video | Motion** switch in the top bar. Motion is the After Effects-style compositor (layers, keyframes and easing, parenting, track mattes, blend modes, wiggle, time remapping, motion blur, GIF/MP4 export); each project keeps its own motion composition (`#/p/<id>/motion`), sized to the video's frame. `#/studio`, `#/motionlab` and `#/motionlab-v1` open the same Motion workspace; the older separate "Motion Design" tool was removed. (`src/ui/Workspace.tsx`, `src/ui/MotionWorkspace.tsx`)
+- **Share for review in the video editor:** **Share** in the top bar makes a link (`#/review/k1.…`) that carries the edit — cuts, titles, captions, transcript through the edit, music placement — but never the footage. The reviewer page plays that structure over a placeholder frame and says why; comments pin to timecodes and optionally a spot on the frame, and go back as a link (`#/p/<id>/feedback/…`) that adds them to the editor's preview notes and lists them. Links carry a version number and the edit's timestamp; an older link is flagged as out of date (on the creator's device, where the edit lives). Deflate-compressed; links over 60 K characters are refused with a clear message, over 8 K get a warning. (`src/engine/review.ts`, `src/ui/ShareReview.tsx`, `src/ui/EditReview.tsx`)
 - **Editor in the browser:** import, measurement (loudness, silence, beats, framing), trim/split/reorder, multi-sequence, undo/redo and versions, transcripts (local Whisper or .srt/.vtt), transcript-based cutting, filler-word and silence removal, captions in five styles with word highlight, music with ducking, motion text/shapes/logos, transitions and looks, brand kit, MP4/WebM export at every aspect with real progress, IndexedDB autosave and crash recovery.
 - **AI:** built-in offline commands; Gemini, OpenAI, Claude and local AI with your own key; a one-minute key setup ("Give Ask a real AI brain").
 - **Studio (motion graphics, `#/studio` in the editor):** keyframes, timeline, review links with timestamped comments, Hindi/Hinglish, cloud projects (Supabase with row-level security).
@@ -12,7 +15,6 @@ One repository holds both the software and the website: the editor in `kaatchat/
 - **Website:** responsive, self-contained, no external requests; downloads read from `release.json`.
 
 ### Partial
-- **Share for review in the main editor:** review links exist in Studio (motion graphics) only, not in the video editor.
 - **iOS export:** editing works in Safari; exporting depends on WebCodecs in the iOS version.
 - **Overlapping clips of the same video** share one decoder (wrong frame when they play at the same moment).
 
@@ -58,4 +60,12 @@ Not verified here: real iPhones and Safari, the Windows installer on a real mach
 
 - **Full HyperFrames-style rebuild of the editor layout.** The editor already has the agent panel beside the live preview, a floating top bar (name, undo/redo, Ask, export), aspect switching and a bottom timeline. Rebuilding it would risk the 78 passing workflows. This round added the missing workflows (point/comment, blocks) inside the existing layout.
 - **Next.js migration.** The site is static and the editor is a Vite SPA; mounting the editor at `/editor` from the same deployment achieves "no iframe, same site" without a framework change.
-- **Share-for-review in the video editor.** It needs either cloud media storage (Supabase Storage counts against the free plan) or links without the video. Proposed as the next step.
+- **Footage in review links.** Videos stay on the device; review links carry the edit only. Showing footage would need cloud media storage.
+
+## Export overhaul (HandBrake-style output)
+
+- One encoder (`src/engine/encode.ts`) for MP4, MOV, WebM, GIF, PNG/JPG stills and PNG sequences (ZIP).
+- Presets: Fast/HQ 1080p, Super HQ 4K, Apple MOV, Discord 10 MB, WhatsApp 16 MB, Email 25 MB, Smallest (AV1), Web VP9, Looping GIF, Alpha WebM/PNG sequence, Loop 3×, PNG/JPG frame.
+- Rate control: quality, target size (two-pass-free bitrate from duration) or fixed bitrate; audio on/off and kb/s; repeat count; GIF loop.
+- Live size estimate. Transparency applies to motion graphics only; footage fills the frame, and the dialog says so.
+- Tests: `tests/unit/encode.test.ts`, `tests/e2e/export-formats.spec.ts`.
