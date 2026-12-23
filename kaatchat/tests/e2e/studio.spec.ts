@@ -978,11 +978,11 @@ test('Studio: the preview keeps the composition aspect ratio (no stretching)', a
   for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
     await page.setViewportSize(vp);
     await page.goto('/#/studio');
-    await page.locator('.v1-topbar select').first().selectOption({ label: 'HD 1920×1080' }); // same-URL goto keeps the project
+    await page.getByLabel('Canvas size').selectOption({ label: 'HD 1920×1080' }); // same-URL goto keeps the project
     await expect.poll(ratio).toBeCloseTo(1920 / 1080, 2);
-    await page.locator('.v1-topbar select').first().selectOption({ label: 'Vertical 1080×1920' });
+    await page.getByLabel('Canvas size').selectOption({ label: 'Vertical 1080×1920' });
     await expect.poll(ratio).toBeCloseTo(1080 / 1920, 2);
-    await page.locator('.v1-topbar select').first().selectOption({ label: 'Square 1080×1080' });
+    await page.getByLabel('Canvas size').selectOption({ label: 'Square 1080×1080' });
     await expect.poll(ratio).toBeCloseTo(1, 2);
   }
 });

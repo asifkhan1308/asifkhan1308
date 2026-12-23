@@ -17,8 +17,9 @@ export function SequenceTabs({ session }: { session: EditorSession }) {
     const target = seqs[(to + seqs.length) % seqs.length];
     if (!target || target.id === seqs[from]?.id) return;
     store.setActiveSequence(target.id);
-    // Roving tabindex: focus follows the newly selected tab.
-    requestAnimationFrame(() => document.getElementById(`seqtab-${target.id}`)?.focus());
+    // Roving tabindex: focus follows the newly selected tab. At once, not next frame:
+    // a second key pressed before then would act on the old tab and be lost.
+    document.getElementById(`seqtab-${target.id}`)?.focus();
   };
   const active = seqs.find((s) => s.id === activeId);
 

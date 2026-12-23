@@ -91,7 +91,7 @@ Don't compete on templates or stock. Compete on privacy, plan-then-apply AI and 
 | U1 | UX | The download card offered the Windows installer on phones and Macs, although Mac builds exist. | `ui/Download.tsx` | Medium | **Fixed**: hidden on phones and tablets; Macs get both Mac builds with checksums |
 | U2 | UX | Three overlapping names: "Studio" (Home) = "MOTIONLAB" (its own header); "Motion Design" is a second motion tool; the editor's AI panel is also called "AI Studio". | Home nav, Studio top bar | Medium | Open: product decision (see roadmap) |
 | U3 | UX | Studio and Editor below 430 px: top bar wraps to 3 rows, tool strip scrolls sideways, Ask placeholder truncated. | Studio, Editor | Medium | **Fixed 22 Dec**: Studio top bar 191 → 117 px at 375 px (canvas settings behind ⋯); Editor transport and timeline toolbars wrap, nothing cut off |
-| U4 | UX | Motion Design template cards are blank except the first. | Motion Design | Low | **Fixed 22 Dec**: cause was `thumbnail: ''` on every template but one; cards now draw the template's own frame (`engine/thumbnail.ts`) |
+| U4 | UX | Motion Design template cards are blank except the first. | Motion Design | Low | **Superseded**: `main` removed the Motion Design tool (PR 25), and the fix went with it |
 | A1 | A11y | Grey "faint" text failed contrast (2.6:1) on every screen (40+ elements). | `styles.css`, `MotionLabV1.css` | High | **Fixed**: tertiary text at 60 % opacity (≥ 4.5:1) |
 | A2 | A11y | Studio project-name field and size/fps selects had no accessible name. | Studio `TopBar.tsx` | High | **Fixed** |
 | A3 | A11y | The Studio timeline scrolled but couldn't be reached by keyboard. | `Timeline.tsx` | Medium | **Fixed**: focusable region "Timeline" |
@@ -163,15 +163,15 @@ Baseline first, then a review of the code paths that handle secrets, files and t
 | A5 | Sequence tab is a single button; roving tabindex, arrow keys, Home, End, F2 to rename. Delete moved outside the tab list. | new e2e test; existing test updated |
 | A7 | Checkboxes 24 × 24 px. | new e2e test measures every Settings checkbox |
 | U3 (Studio) | At 700 px and below, size, frame rate, duration, background and motion blur sit behind a ⋯ button (`aria-expanded`). Shortcuts button hidden (needs a keyboard). | top bar 191 → 117 px at 375 px; new e2e test; no overflow |
-| U3 (Editor) | At 560 px and below, the transport and timeline toolbars wrap, so Mix and Zoom are no longer cut off. Play keeps its width, the timecode stays on one line, and the duplicate Split button is hidden. Cost: the preview area is 48 px shorter (526 → 478 px), and the transport takes two rows at 375 px. | at 375 px: timeline toolbar overflow 148 → 0 px, Play 20 → 36 px wide, zoom slider 16 → 24 px tall; new e2e test |
-| U4 | Template cards draw the template itself, mid-animation, on a sample picture. | new e2e test: no blank card |
+| U3 (Editor) | At 560 px and below, the transport and timeline toolbars wrap, so Mix and Zoom are no longer cut off. Play keeps its width, the timecode stays on one line, and the duplicate Split button is hidden. Cost: the preview area is 48 px shorter (526 → 478 px), and the transport takes two rows at 375 px. At 480 px and below the Ask box is hidden: beside the new Video/Motion switch it shrank to an icon covering the jobs button, and the spark button opens the same AI prompt. | at 375 px: timeline toolbar overflow 148 → 0 px, Play 20 → 36 px wide, zoom slider 16 → 24 px tall; new e2e test |
+| U4 | Superseded: `main` removed the Motion Design tool while this branch was open, so the thumbnail fix was dropped in the merge. | tool no longer exists |
 | Lint | Two hook-dependency warnings resolved (one is an intentional mount-only effect, now commented). | `npm run lint`: 0 errors, 0 warnings |
-| Dependencies | `npm audit fix` (lockfile only, within existing ranges). | `npm audit`: **0 vulnerabilities**; all tests below re-run after the upgrade |
-| Headers | `X-Frame-Options: DENY`, `frame-ancestors 'none'` and HSTS on both Vercel configs, so the editor and site cannot be framed. Nothing in the repository embeds them. | JSON validated; not checked against a live deployment |
+| Dependencies | `npm audit fix` (lockfile only, within existing ranges). | 0 findings before merging `main`. After it, **10 high**, all from `domutils` through the pinned `@hyperframes/player` 0.10.35. That code is not in the shipped bundle. Fix: move the player to 0.10.63 or later (open) |
+| Headers | `X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'` and HSTS on both Vercel configs: other sites cannot frame the app, but its own frames load (the HyperFrames player needs one). | HyperFrames e2e tests pass on a build served with these framing headers; HSTS not checked on a live deployment |
 
 ### After (verified)
 
-`tsc -b` clean · lint 0 errors, 0 warnings · unit **315 passed**, 1 skipped · e2e **84 passed**, 3 skipped, 0 failed · desktop policy tests 11 passed · `npm audit` 0 · production build succeeds.
+`tsc -b` clean · lint 0 errors, 0 warnings · unit **340 passed**, 1 skipped · e2e **93 passed**, 3 skipped, 0 failed · desktop policy tests 11 passed · `npm audit` 10 high (see Dependencies) · production build succeeds. Measured after merging `main` on 23 Dec.
 
 ### Updated scores
 
@@ -180,7 +180,7 @@ Same categories and weights as section 2. These are judgement calls backed by th
 | Category | 5 Dec | 22 Dec | Why |
 | --- | --- | --- | --- |
 | Product concept and value | 8.5 | 8.5 | Unchanged. |
-| UI and visual design | 7.5 | 7.8 | Motion Design cards are no longer blank; Studio phone top bar is tighter. Naming overlap (U2) remains. |
+| UI and visual design | 7.5 | 7.8 | Studio phone top bar is tighter. Naming overlap (U2) remains. |
 | UX and usability | 7.5 | 7.8 | Phone Studio gives the canvas back about 74 px; keyboard sequence switching. |
 | Functionality | 8.5 | 8.8 | Overlapping clips of one file now show the right frames. |
 | Technical architecture | 8 | 8 | Unchanged; two motion engines remain. |
@@ -188,7 +188,7 @@ Same categories and weights as section 2. These are judgement calls backed by th
 | Responsiveness | 7.5 | 7.8 | Studio and Editor fixed at phone width. Checked in emulated Chromium only, not on real phones. |
 | Accessibility | 8 | 8.5 | Valid tab pattern, 24 px checkboxes. No manual screen-reader test. |
 | Security | 8.5 | 9 | 0 known vulnerabilities, anti-framing and HSTS. Unsigned installers remain (T1). |
-| Reliability | 8 | 8.2 | One more real-world failure mode removed; suite grew to 87 end-to-end and 316 unit tests. |
+| Reliability | 8 | 8.2 | One more real-world failure mode removed; suite grew to 96 end-to-end and 341 unit tests (including those from `main`). |
 | Overall product maturity | 7.5 | 7.8 | Still an alpha that is not live (C1). |
 
 **Weighted overall: 7.9 → 8.2 / 10** (functionality, UX and reliability weighted 1.5×).

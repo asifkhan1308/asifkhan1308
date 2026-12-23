@@ -263,12 +263,14 @@ export function rulePlan(text: string, doc: EditView, index: ProjectIndex, playh
   }
   // Case-insensitive ("Add a title…"), and a style word may sit before "title"
   // ("a kinetic title", "a lower third title"). The quoted text keeps its case.
-  const titled = /(?:add|put)\s+(?:an?\s+)?(?:(?:kinetic|animated|typewriter|big|small|lower[- ]third)\s+)?(?:title|text|heading)\s*(?:saying|that says|:)?\s*["“']([^"”']{1,120})["”']/i.exec(text);
+  const titled = /(?:add|put)\s+(?:an?\s+)?(?:(?:kinetic|animated|typewriter|big|small|lower[- ]third)\s+)?(?:title|text|heading)\s*(?:saying|that says|:)?\s*(?:["“]([^"”]{1,120})["”]|'([^']{1,120})')/i.exec(text);
+  // The closing quote matches the opening one, so "It's ready" keeps its apostrophe.
+  const titleText = titled ? (titled[1] ?? titled[2]) : '';
   if (titled) {
     const kinetic = /kinetic|animated/.test(t);
     const pos = /lower third/.test(t) ? 'lower-third' : /top/.test(t) ? 'top' : /bottom/.test(t) ? 'bottom' : 'center';
-    cmds.push({ type: 'add_text', text: titled[1], start: Math.max(0, playhead), duration: 3, position: pos, animation: kinetic ? 'kinetic' : /typewriter/.test(t) ? 'typewriter' : 'pop' });
-    said.push(`title “${titled[1]}”`);
+    cmds.push({ type: 'add_text', text: titleText, start: Math.max(0, playhead), duration: 3, position: pos, animation: kinetic ? 'kinetic' : /typewriter/.test(t) ? 'typewriter' : 'pop' });
+    said.push(`title “${titleText}”`);
   }
   if (/\bsplit\b/.test(t) && cmds.length === 0) {
     cmds.push({ type: 'split_clip', at: playhead });

@@ -8,4 +8,4 @@ tests/fixtures/generated/
 *.tmp.mjs
 site/app/
 site/editor/
-tsconfig.tsbuildinfo
+*.tsbuildinfo

@@ -4,7 +4,7 @@ import { ensureFixtures } from './fixtures';
 const fx = ensureFixtures();
 
 /* Fixes from the Kaatchat audit: phone top bar (U3), sequence tabs (A5),
- * checkbox targets (A7), Motion Design thumbnails (U4). */
+ * checkbox targets (A7). */
 
 test.describe('phone width', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
@@ -37,6 +37,28 @@ test.describe('phone width', () => {
     expect(m.timecode).toBeLessThan(20);      // was wrapping onto two lines
     expect(m.zoom).toBeGreaterThanOrEqual(24);
     expect(m.zoomRight).toBeLessThanOrEqual(375);
+  });
+
+  test('Editor: no top bar control covers another', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('input[type=file]').setInputFiles(fx.talk);
+    await expect(page).toHaveURL(/#\/p\//);
+    await expect(page.locator('.topbar')).toBeVisible();
+    // The Ask box used to shrink to an icon on top of the jobs button.
+    const covered = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.topbar button, .topbar select, .topbar input')]
+        .filter((el) => el.getClientRects().length > 0)
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return r.left < 0 || r.right > window.innerWidth || !(hit && el.contains(hit));
+        })
+        .map((el) => el.getAttribute('aria-label') ?? el.title));
+    expect(covered).toEqual([]);
+
+    // The AI prompt is still one tap away.
+    await page.locator('.topbar .drawer-toggle.right').tap();
+    await expect(page.locator('.panel.right.open textarea').first()).toBeVisible();
   });
 
   test('Studio: canvas settings fold behind ⋯ and the top bar stays short', async ({ page }) => {
@@ -77,16 +99,6 @@ test('Settings checkboxes are at least 24 × 24 px', async ({ page }) => {
     expect(r.width).toBeGreaterThanOrEqual(24);
     expect(r.height).toBeGreaterThanOrEqual(24);
   }
-});
-
-test('Motion Design: every template card shows a picture, not a blank tile', async ({ page }) => {
-  await page.goto('/#/motionlab');
-  const thumbs = page.locator('.template-thumbnail');
-  await expect(thumbs.first()).toBeVisible();
-  const n = await thumbs.count();
-  expect(n).toBeGreaterThan(5);
-  const blank = await thumbs.evaluateAll((els) => els.filter((e) => !getComputedStyle(e).backgroundImage.startsWith('url(')).length);
-  expect(blank).toBe(0);
 });
 
 test('sequence tabs: one button per tab, arrow keys move between them, delete sits outside the tablist', async ({ page }) => {
