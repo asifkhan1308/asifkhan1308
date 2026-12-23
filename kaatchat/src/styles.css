@@ -161,7 +161,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .input:focus, .select:focus, .textarea:focus { border-color: var(--accent-line); outline: none; box-shadow: 0 0 0 3px var(--accent-wash); }
 .input::placeholder, .textarea::placeholder { color: var(--text-3); }
 .range { accent-color: var(--accent); width: 100%; }
-.check { accent-color: var(--accent); width: 15px; height: 15px; }
+.check { accent-color: var(--accent); width: 24px; height: 24px; flex: none; margin: 0; } /* 24 × 24 px minimum target (WCAG 2.2 AA) */
 label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--text-2); }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px;
@@ -327,10 +327,10 @@ label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; 
 /* sequences */
 .seqbar { display: flex; align-items: center; gap: 4px; padding: 6px 10px 0; border-bottom: 1px solid var(--line-faint); overflow-x: auto; scrollbar-width: none; }
 .seqtab { display: flex; align-items: center; gap: 2px; border: 1px solid transparent; border-bottom: none; border-radius: var(--r-sm) var(--r-sm) 0 0; padding: 0 2px 0 0; flex: none; max-width: 220px; }
-.seqtab[aria-selected='true'] { background: var(--surface-2); border-color: var(--line); }
+.seqtab[data-active='true'] { background: var(--surface-2); border-color: var(--line); }
 .seqtab .input { height: 26px; width: 160px; margin: 3px; }
 .seqname { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 5px 10px; min-width: 0; text-align: left; color: var(--text-2); }
-.seqtab[aria-selected='true'] .seqname { color: var(--text); font-weight: 600; }
+.seqtab[data-active='true'] .seqname { color: var(--text); font-weight: 600; }
 .seqname .ellipsis { max-width: 180px; }
 
 /* labels on dark clip blocks stay light in both themes */
@@ -383,12 +383,25 @@ label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; 
   .hide-sm { display: none !important; }
   .topbar { gap: 4px; padding: 0 8px; }
   .commandbar input { padding-left: 30px; }
-  .transport { gap: 6px; padding: 8px; }
-  .timecode { min-width: 0; font-size: 11px; }
-  .transport .select { max-width: 104px; }
+  /* Transport and timeline toolbar wrap instead of squeezing or scrolling sideways. */
+  .transport { gap: 6px; padding: 8px; flex-wrap: wrap; row-gap: 6px; }
+  .transport .btn.icon { flex: none; min-width: 36px; }
+  .timecode { min-width: 0; font-size: 11px; white-space: nowrap; }
+  .tl-bar { flex-wrap: wrap; row-gap: 6px; padding: 6px 8px; }
+  .tl-bar .spacer { display: none; }
+  .range { min-height: 24px; } /* 24 px minimum touch target (WCAG 2.2 AA) */
+  :root { --timeline-h: 248px; }
+  .transport .select { max-width: 84px; }
   .tl-bar .range { width: 72px !important; }
   .topbar .name { display: none; }
   .page-inner { padding: 16px 16px 48px; }
+}
+
+/* Too narrow for the Ask box beside the Video | Motion switch: it shrank to an icon that
+ * covered the jobs button. The spark button opens the AI panel, which has the full prompt box. */
+@media (max-width: 480px) {
+  .topbar .commandbar { display: none; }
+  .topbar .drawer-toggle.right { margin-left: auto; }
 }
 
 /* Export result facts: duration, resolution, size, codecs and encode time, each labelled. */

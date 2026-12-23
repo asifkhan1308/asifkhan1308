@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useV1 } from '../store';
 import { t, useLang } from '../../../i18n';
 import { useShallow } from 'zustand/react/shallow';
@@ -29,6 +30,8 @@ export default function V1TopBar({ onExport, onShare, onKeys, onCloud, videoProj
   const redo = useV1((s) => s.redo);
   const canUndo = useV1((s) => s.canUndo());
   const canRedo = useV1((s) => s.canRedo());
+  // Phones: size, fps, duration, background and motion blur fold away behind one button.
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const PRESETS: Array<{ label: string; w: number; h: number }> = [
     { label: 'HD 1920×1080', w: 1920, h: 1080 },
@@ -55,7 +58,7 @@ export default function V1TopBar({ onExport, onShare, onKeys, onCloud, videoProj
         <ProjectMenu />
       </div>
 
-      <div className="v1-topbar-center">
+      <div className={`v1-topbar-center${moreOpen ? ' open' : ''}`} id="v1-topbar-more">
         <select
           className="select-small"
           aria-label="Canvas size"
@@ -126,6 +129,15 @@ export default function V1TopBar({ onExport, onShare, onKeys, onCloud, videoProj
       </div>
 
       <div className="v1-topbar-right">
+        <button
+          type="button"
+          className="btn-icon v1-more-btn"
+          aria-expanded={moreOpen}
+          aria-controls="v1-topbar-more"
+          aria-label="Canvas settings"
+          title="Canvas settings: size, frame rate, duration, background, motion blur"
+          onClick={() => setMoreOpen((o) => !o)}
+        >⋯</button>
         <button
           className="btn-icon"
           onClick={undo}

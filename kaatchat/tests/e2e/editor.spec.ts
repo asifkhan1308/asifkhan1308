@@ -58,7 +58,7 @@ test('import → measure → ask → reel → captions → export', async ({ pag
   const tabs = page.getByRole('tablist', { name: 'Sequences' }).getByRole('tab');
   await expect(tabs).toHaveCount(2);
   expect(await timelineSeconds(page)).toBeLessThan(4);
-  await tabs.first().getByRole('button').first().click();
+  await tabs.first().click();
   expect(await timelineSeconds(page)).toBeCloseTo(afterSilence, 1);
 
   // Command bar → a reel plan.

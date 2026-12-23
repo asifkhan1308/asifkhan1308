@@ -459,7 +459,7 @@ function EditorView({ session, feedback, onFeedbackSeen }: { session: EditorSess
           <span className="timecode" aria-live="off">
             {fmtTime(time, true, doc.fps)} / {fmtTime(duration, true, doc.fps)}
           </span>
-          <button className="btn sm" onClick={split} disabled={!doc.clips.length} title="Split at playhead (S)">
+          <button className="btn sm hide-sm" onClick={split} disabled={!doc.clips.length} title="Split at playhead (S)">
             <Icon name="scissors" size={14} /> <span className="label">Split</span>
           </button>
           <span className="spacer" />

@@ -12,7 +12,7 @@ export default function V1Canvas() {
   const selectedLayerId = useV1((s) => s.selectedLayerId);
   const selectLayer = useV1((s) => s.selectLayer);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const mediaBy = useMediaElements(project.assets);
+  const mediaBy = useMediaElements(project.assets, project.layers);
 
   usePlaybackClock();
 

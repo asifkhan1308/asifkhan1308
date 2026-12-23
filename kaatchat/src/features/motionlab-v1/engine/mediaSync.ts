@@ -1,6 +1,7 @@
 import type { MediaLayer, Project } from '../types';
 import { isLayerActive } from './compose';
 import { clipGainAt } from './audioMix';
+import { elementFor } from './mediaSlots';
 
 /* Keeps <video> elements on the frame their layer should show.
  *
@@ -28,12 +29,20 @@ export function clipRate(layer: MediaLayer): number {
   return Number.isFinite(s) && s > 0 ? s : 1;
 }
 
-function activeMediaByAsset(project: Project, time: number): Map<string, MediaLayer> {
-  const m = new Map<string, MediaLayer>();
+/** Active media layers paired with the element each one draws. Layers that
+ *  overlap on the same video get their own element (mediaSlots.ts), so each
+ *  can sit on a different frame. */
+function activeMedia(project: Project, time: number, mediaBy: Map<string, El>): [MediaLayer, El][] {
+  const out: [MediaLayer, El][] = [];
+  const claimed = new Set<El>();
   for (const l of project.layers) {
-    if (l.type === 'media' && isLayerActive(l, time)) m.set(l.assetId, l);
+    if (l.type !== 'media' || !isLayerActive(l, time)) continue;
+    const el = elementFor(mediaBy, l);
+    if (!el || claimed.has(el)) continue; // one element can show one frame only
+    claimed.add(el);
+    out.push([l, el]);
   }
-  return m;
+  return out;
 }
 
 export function syncPreviewMedia(
@@ -42,14 +51,13 @@ export function syncPreviewMedia(
   mediaBy: Map<string, El>,
   playing: boolean,
 ): void {
-  const active = activeMediaByAsset(project, time);
-  for (const [id, el] of mediaBy) {
+  const active = activeMedia(project, time, mediaBy);
+  const inUse = new Set<El>(active.map(([, el]) => el));
+  for (const el of mediaBy.values()) {
+    if (isVideo(el) && !inUse.has(el) && !el.paused) el.pause();
+  }
+  for (const [layer, el] of active) {
     if (!isVideo(el)) continue;
-    const layer = active.get(id);
-    if (!layer) {
-      if (!el.paused) el.pause();
-      continue;
-    }
     const target = sourceTimeAt(layer, time);
     if (playing) {
       // Elements load muted (autoplay policy); unmute once the user has
@@ -87,9 +95,8 @@ export async function seekMediaForExport(
   mediaBy: Map<string, El>,
 ): Promise<void> {
   const waits: Promise<void>[] = [];
-  for (const [id, layer] of activeMediaByAsset(project, time)) {
-    const el = mediaBy.get(id);
-    if (!el || !isVideo(el)) continue;
+  for (const [layer, el] of activeMedia(project, time, mediaBy)) {
+    if (!isVideo(el)) continue;
     if (!el.paused) el.pause();
     const target = sourceTimeAt(layer, time);
     if (Math.abs(el.currentTime - target) < 0.0005 && el.readyState >= 2) continue;
