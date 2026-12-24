@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reel Desk</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="/icon.svg" alt=""><span>Reel Desk</span></div>
+  <input id="pname" class="pname" type="text" aria-label="Project name" hidden>
+  <span id="saveState" class="faint" aria-live="polite"></span>
+  <span class="grow"></span>
+  <div id="jobPill" hidden><span id="jobText"></span><div class="progress bar"><i id="jobBar"></i></div></div>
+  <button class="btn ghost" id="btnProjects" title="Projects">Projects</button>
+  <button class="btn ghost" id="btnBrand" title="Brand kit">Brand kit</button>
+  <button class="btn ghost" id="btnKeys" title="Keyboard shortcuts (?)">Shortcuts</button>
+  <a class="btn ghost" href="/guide" target="_blank" rel="noopener">Guide</a>
+  <button class="btn ghost" id="btnQuit" title="Stop Reel Desk">Quit</button>
+</header>
+
+<div id="setup" role="alert" hidden></div>
+
+<!-- Empty state -->
+<main id="welcome" class="welcome">
+  <div>
+    <div class="tag">Local cutdown workstation</div>
+    <h1>Long video in. Short clips out.</h1>
+    <p class="dim">Import one video. Reel Desk measures its audio and picture, suggests strong ranges with the reason for each, and renders verified vertical, square or landscape clips, all on this computer.</p>
+  </div>
+  <label class="drop" id="drop" tabindex="0">
+    <strong>Drop a video here or click to choose</strong>
+    <span class="dim">MP4, MOV, M4V, WebM, MKV or AVI · up to 8 GB · the original file is never changed</span>
+    <input id="file" type="file" class="sr" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv,.avi">
+    <div id="upload" hidden style="width:min(420px,80%)"><div class="progress"><i id="upBar"></i></div><small id="upText" class="dim"></small></div>
+  </label>
+  <div class="steps">
+    <div><span class="tag">01</span><b>Import</b><span class="dim">A copy goes into your local workspace.</span></div>
+    <div><span class="tag">02</span><b>Suggest</b><span class="dim">Ranked by measured voice, pauses and scene cuts, or by your transcript.</span></div>
+    <div><span class="tag">03</span><b>Refine</b><span class="dim">Drag in/out on the timeline, frame the shot, add titles and captions.</span></div>
+    <div><span class="tag">04</span><b>Export</b><span class="dim">9:16, 1:1, 4:5, 16:9 · checked before it says done.</span></div>
+  </div>
+  <section id="recentWrap" hidden>
+    <div class="tag" style="margin-bottom:8px">Recent projects</div>
+    <div id="recent" class="recent"></div>
+  </section>
+</main>
+
+<!-- Editor -->
+<main id="editor" class="editor" hidden>
+  <section class="stage" aria-label="Preview and timeline">
+    <div class="viewer" id="viewer">
+      <video id="video" playsinline preload="auto"></video>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+      <span class="hint" id="frameHint">Drag the bright frame to choose what stays in the shot</span>
+    </div>
+    <div class="transport">
+      <button class="btn icon" id="tPlay" title="Play / pause (Space)" aria-label="Play">▶</button>
+      <button class="btn icon" id="tBack" title="Back 1 s (J)" aria-label="Back one second">−1s</button>
+      <button class="btn icon" id="tFwd" title="Forward 1 s (L)" aria-label="Forward one second">+1s</button>
+      <span class="time mono" id="tTime">0:00.00 / 0:00.00</span>
+      <span class="grow"></span>
+      <button class="btn small" id="tIn" title="Set selected clip in-point (I)">Set in</button>
+      <button class="btn small" id="tOut" title="Set selected clip out-point (O)">Set out</button>
+      <button class="btn small" id="tPlayClip" title="Play selected clip (P)">Play clip</button>
+      <button class="btn small" id="tNew" title="New clip at playhead (N)">+ Clip at playhead</button>
+    </div>
+    <div class="timeline">
+      <canvas id="tl" aria-label="Timeline. Click to seek, drag clip edges to trim."></canvas>
+      <div class="legend"><span><i style="background:var(--voice)"></i>voice-like audio</span><span><i style="background:var(--steady)"></i>steady sound (music, noise)</span><span><i style="background:#fff"></i>scene cut</span><span><i style="background:#ff7a3d55;border:1px solid var(--accent)"></i>clip</span><span id="anaState" class="faint"></span><span class="grow"></span><span class="faint">Ctrl + wheel to zoom</span></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <nav class="tabs" role="tablist">
+      <button role="tab" id="tab-clips" aria-controls="pane-clips" aria-selected="true">Clips<span class="count" id="cClips"></span></button>
+      <button role="tab" id="tab-transcript" aria-controls="pane-transcript" aria-selected="false">Transcript<span class="count" id="cLines"></span></button>
+      <button role="tab" id="tab-output" aria-controls="pane-output" aria-selected="false">Output</button>
+      <button role="tab" id="tab-exports" aria-controls="pane-exports" aria-selected="false">Exports<span class="count" id="cOuts"></span></button>
+    </nav>
+
+    <section class="pane" id="pane-clips" role="tabpanel" aria-labelledby="tab-clips">
+      <div class="box">
+        <div class="row"><span class="tag">Suggest ranges</span><span class="grow"></span>
+          <div class="seg" id="mode" role="group" aria-label="Suggestion method">
+            <button data-v="signals" aria-pressed="true" title="Ranked by measured audio, pauses and scene cuts">Signals</button>
+            <button data-v="transcript" aria-pressed="false" title="Sentence-aligned, ranked by speaking density and keywords">Transcript</button>
+            <button data-v="even" aria-pressed="false" title="Evenly spaced; no ranking">Even</button>
+          </div></div>
+        <div class="grid3">
+          <label class="field"><span>Length (s)</span><input id="sTarget" type="number" min="1" max="180" step="1" value="30"></label>
+          <label class="field"><span>How many</span><input id="sCount" type="number" min="1" max="20" step="1" value="5"></label>
+          <label class="field" id="sQueryWrap"><span>Keyword</span><input id="sQuery" type="search" placeholder="optional"></label>
+        </div>
+        <p class="faint" id="modeNote" style="margin:0;font-size:12px"></p>
+        <div class="row"><button class="btn primary" id="sGo">Suggest</button><button class="btn" id="sAdd" hidden>Add to list</button><span class="grow"></span><button class="btn small" id="sManual">+ Manual clip</button></div>
+      </div>
+      <div class="row"><span class="dim" id="keptNote"></span><span class="grow"></span><button class="btn small" id="keepAll">Keep all</button><button class="btn small danger" id="dropRejected">Remove unkept</button></div>
+      <div id="clips" class="lines" style="gap:8px"></div>
+      <p class="dim" id="clipsEmpty">No clips yet. Use <b>Suggest</b>, or move the playhead and press <kbd>N</kbd>.</p>
+    </section>
+
+    <section class="pane" id="pane-transcript" role="tabpanel" aria-labelledby="tab-transcript" hidden>
+      <div class="box">
+        <div class="row"><span class="tag">Transcript</span><span class="grow"></span><span id="trName" class="faint"></span></div>
+        <div class="row">
+          <label class="btn">Import SRT / VTT<input id="trFile" type="file" class="sr" accept=".srt,.vtt,text/vtt"></label>
+          <a class="btn small" id="trSrt" hidden>Save .srt</a><a class="btn small" id="trVtt" hidden>Save .vtt</a>
+        </div>
+        <div id="whisper" class="box" style="background:#141418">
+          <div class="row"><b>Transcribe on this computer</b><span class="pill" id="wState"></span></div>
+          <div id="wOff" class="faint" style="font-size:12.5px">Optional add-on. Run <b>Enable-Transcription</b> from the Reel Desk folder once (it installs the free, open-source faster-whisper package), then restart Reel Desk. Speech never leaves your computer.</div>
+          <div id="wOn" class="grid2" hidden>
+            <label class="field"><span>Model</span><select id="wModel"></select></label>
+            <label class="field"><span>Language</span><select id="wLang"></select></label>
+            <div class="row" style="grid-column:1/-1"><button class="btn" id="wDownload">Download model</button><button class="btn primary" id="wRun">Transcribe</button><span class="faint" id="wNote" style="font-size:12px"></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="row"><input id="trSearch" type="search" placeholder="Search the transcript" aria-label="Search the transcript" class="grow"><span class="faint" id="trHits"></span></div>
+      <div class="row" id="trPickBar" hidden><span id="trPickText" class="dim"></span><span class="grow"></span><button class="btn small primary" id="trMake">Make clip</button><button class="btn small" id="trClear">Clear</button></div>
+      <p class="faint" style="margin:0;font-size:12px">Click a line to jump there. Click one line, then Shift-click another to select a passage. Double-click to correct the text; captions use your corrections.</p>
+      <div id="lines" class="lines"></div>
+      <p class="dim" id="trEmpty">No transcript yet. Import the SRT or VTT for the full video, exported from your editor, a captioning service or YouTube Studio, or transcribe locally.</p>
+    </section>
+
+    <section class="pane" id="pane-output" role="tabpanel" aria-labelledby="tab-output" hidden>
+      <div class="box">
+        <span class="tag">Formats</span>
+        <div class="row" id="oAspects">
+          <label><input type="checkbox" value="9:16"> 9:16 vertical</label>
+          <label><input type="checkbox" value="1:1"> 1:1 square</label>
+          <label><input type="checkbox" value="4:5"> 4:5 portrait</label>
+          <label><input type="checkbox" value="16:9"> 16:9 landscape</label>
+        </div>
+        <div class="grid2">
+          <label class="field"><span>Resolution</span><select id="oQuality"><option value="1080">1080p (1080 × 1920 for 9:16)</option><option value="720">720p (720 × 1280 for 9:16)</option></select></label>
+          <label class="field"><span>Framing</span><select id="oFit"><option value="crop">Crop to fill (drag to frame)</option><option value="blur">Fit inside a blurred backdrop</option></select></label>
+          <label class="field"><span>Look</span><select id="oPreset"><option value="clean">Clean: original colour</option><option value="editorial">Editorial: punchier, accent bar</option><option value="noir">Noir: monochrome contrast</option></select></label>
+          <label class="field"><span>Audio</span><select id="oAudio"><option value="original">Original level</option><option value="normalize">Normalise to −14 LUFS (social)</option></select></label>
+        </div>
+      </div>
+      <div class="box">
+        <span class="tag">Captions</span>
+        <div class="grid2">
+          <label class="field"><span>Captions</span><select id="oCap"><option value="off">Off</option><option value="burn">Burned into the video</option><option value="sidecar">Separate .srt file</option><option value="both">Burned in + .srt</option></select></label>
+          <label class="field"><span>Style</span><select id="oCapStyle"><option value="box">Bold on a box</option><option value="outline">White with outline</option><option value="minimal">Minimal with shadow</option></select></label>
+          <label class="field"><span>Position</span><select id="oCapPos"><option value="lower">Lower third</option><option value="middle">Middle</option><option value="upper">Upper (under title)</option></select></label>
+          <label class="field"><span>Size <span id="oCapSizeV" class="faint"></span></span><input id="oCapSize" type="range" min="0.6" max="1.6" step="0.1"></label>
+        </div>
+        <p class="faint" id="capNote" style="margin:0;font-size:12px">Captions come from the project transcript and are re-timed to each clip automatically.</p>
+      </div>
+      <div class="box">
+        <div class="row"><span class="tag">Brand kit</span><span class="grow"></span><label><input type="checkbox" id="oBrand"> Apply</label></div>
+        <div id="brandSummary" class="dim" style="font-size:12.5px"></div>
+        <div><button class="btn small" id="oBrandEdit">Edit brand kit</button></div>
+      </div>
+      <p class="faint" style="margin:0;font-size:12px">Titles are set per clip on the Clips tab. Settings save with the project.</p>
+    </section>
+
+    <section class="pane" id="pane-exports" role="tabpanel" aria-labelledby="tab-exports" hidden>
+      <div class="box">
+        <div class="row"><span class="tag">Render</span><span class="grow"></span><span class="faint" id="rPlan"></span></div>
+        <div class="row"><button class="btn primary" id="rKept">Render kept clips</button><button class="btn" id="rSel">Render selected clip</button></div>
+      </div>
+      <div id="queue" class="lines" style="gap:6px"></div>
+      <div class="row" id="expBar" hidden>
+        <a class="btn small" id="eZip">Download all (ZIP)</a>
+        <a class="btn small" id="eCsv">Report .csv</a>
+        <a class="btn small" id="eJson">Report .json</a>
+        <button class="btn small" id="eOpen">Open folder</button>
+        <span class="grow"></span><label class="faint" style="font-size:12.5px"><input type="checkbox" id="eSafe"> Safe-zone guides</label>
+      </div>
+      <div id="outs" class="outs"></div>
+      <p class="dim" id="outsEmpty">Finished clips appear here. Each one is checked for size, codec, duration, audio and a full decode before it is listed.</p>
+    </section>
+  </aside>
+</main>
+
+<dialog id="dlgProjects" aria-labelledby="dlgProjectsT">
+  <header><h2 id="dlgProjectsT">Projects</h2><button class="btn ghost" data-close>Close</button></header>
+  <div class="body"><div class="row"><button class="btn primary" id="pNew">Import a new video</button><span class="grow"></span><span class="faint" id="wsPath" style="font-size:12px"></span></div><div id="pList" class="recent"></div></div>
+</dialog>
+
+<dialog id="dlgBrand" aria-labelledby="dlgBrandT">
+  <header><h2 id="dlgBrandT">Brand kit</h2><button class="btn ghost" data-close>Close</button></header>
+  <div class="body">
+    <div class="grid2">
+      <label class="field"><span>Name</span><input id="bName" type="text" maxlength="60"></label>
+      <label class="field"><span>Accent colour</span><span class="row"><input id="bAccent" type="color" class="swatch"><input id="bAccentHex" type="text" maxlength="7" style="max-width:110px"></span></label>
+      <label class="field"><span>Logo corner</span><select id="bCorner"><option value="top-right">Top right</option><option value="top-left">Top left</option><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option></select></label>
+    </div>
+    <div class="box"><div class="row"><b>Logo</b><span class="faint">PNG, transparent background works best</span></div>
+      <div class="row"><img id="bLogo" class="logo-prev" alt="Current logo" hidden><label class="btn small">Upload PNG<input id="bLogoFile" type="file" class="sr" accept=".png,image/png"></label><button class="btn small danger" id="bLogoClear">Remove</button></div></div>
+    <div class="box"><div class="row"><b>Font</b><span class="faint">for titles and captions · .ttf or .otf</span></div>
+      <div class="row"><span id="bFont" class="dim">System font</span><label class="btn small">Upload font<input id="bFontFile" type="file" class="sr" accept=".ttf,.otf"></label><button class="btn small danger" id="bFontClear">Remove</button></div>
+      <small class="faint">Only use fonts whose licence allows embedding in video.</small></div>
+    <div class="row"><span class="grow"></span><button class="btn primary" id="bSave">Save brand kit</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgKeys" aria-labelledby="dlgKeysT">
+  <header><h2 id="dlgKeysT">Keyboard shortcuts</h2><button class="btn ghost" data-close>Close</button></header>
+  <div class="body keys">
+    <kbd>Space</kbd><span>Play / pause</span>
+    <kbd>J</kbd> <span>Back 1 second · <kbd>L</kbd> forward 1 second</span>
+    <kbd>← →</kbd><span>Step one frame · with <kbd>Shift</kbd>: 5 seconds</span>
+    <kbd>I</kbd> <span>Set in-point of the selected clip to the playhead</span>
+    <kbd>O</kbd> <span>Set out-point of the selected clip to the playhead</span>
+    <kbd>N</kbd> <span>New clip starting at the playhead</span>
+    <kbd>P</kbd> <span>Play the selected clip</span>
+    <kbd>↑ ↓</kbd><span>Select previous / next clip</span>
+    <kbd>K</kbd> <span>Keep / un-keep the selected clip</span>
+    <kbd>Delete</kbd><span>Remove the selected clip</span>
+    <kbd>R</kbd> <span>Render kept clips</span>
+    <kbd>Ctrl S</kbd><span>Save now (projects also save automatically)</span>
+    <kbd>?</kbd> <span>Show this list</span>
+  </div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

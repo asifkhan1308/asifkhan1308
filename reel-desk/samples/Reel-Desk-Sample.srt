@@ -1,0 +1,32 @@
+1
+00:00:04,000 --> 00:00:08,662
+Most editors lose hours hunting for the best moments in a long recording.
+
+2
+00:00:09,262 --> 00:00:15,304
+Reel Desk measures the audio and the picture, then suggests ranges with a reason for each one.
+
+3
+00:00:15,904 --> 00:00:17,627
+You stay in control.
+
+4
+00:00:18,227 --> 00:00:23,093
+Drag the edges on the timeline, frame the shot, and decide what to keep.
+
+5
+00:00:26,693 --> 00:00:28,983
+Here is the part people remember.
+
+6
+00:00:29,583 --> 00:00:34,409
+Short clips work when they start on a clean sentence and end on a pause.
+
+7
+00:00:35,009 --> 00:00:38,435
+Every export is checked before it is marked as done.
+
+8
+00:00:39,035 --> 00:00:41,529
+And nothing ever leaves your computer.
+

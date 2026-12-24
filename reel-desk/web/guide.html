@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reel Desk guide</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:dark;--bg:#0d0d10;--panel:#16161a;--line:#2c2c33;--text:#f4f3f6;--dim:#a9a7b2;--accent:#ff7a3d;--accent2:#ffa16b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent2)}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+header img{width:34px;height:34px}
+h1{font-size:28px;margin:0}
+h2{font-size:20px;margin:42px 0 8px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:16px;margin:22px 0 4px}
+p,li{color:#dcdbe2}
+.lead{color:var(--dim);font-size:16px}
+nav{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 18px;margin:22px 0}
+nav ol{margin:0;padding-left:20px;columns:2;column-gap:28px}
+kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border:1px solid #3a3a43;border-bottom-width:2px;border-radius:6px;background:#1d1d22;font:12.5px ui-monospace,Menlo,Consolas,monospace;color:var(--text)}
+code{font:13px ui-monospace,Menlo,Consolas,monospace;background:#1d1d22;padding:1px 5px;border-radius:5px}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+td,th{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{color:var(--dim);font-weight:600;font-size:13px}
+.note{border-left:3px solid var(--accent);background:var(--panel);padding:10px 14px;border-radius:0 10px 10px 0;margin:14px 0}
+@media (max-width:600px){nav ol{columns:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><img src="/icon.svg" alt=""><h1>Reel Desk guide</h1></header>
+<p class="lead">Reel Desk turns one long video into short vertical, square or wide clips, on your own computer. Nothing is uploaded anywhere: the app is a small local service that only listens on this computer, and it uses FFmpeg to measure and render.</p>
+<p><a href="/">← Back to the editor</a></p>
+
+<nav aria-label="Contents"><ol>
+<li><a href="#start">Start a project</a></li>
+<li><a href="#suggest">Suggested ranges</a></li>
+<li><a href="#timeline">Timeline and trimming</a></li>
+<li><a href="#framing">Framing</a></li>
+<li><a href="#transcript">Transcript and captions</a></li>
+<li><a href="#output">Output settings</a></li>
+<li><a href="#brand">Brand kit</a></li>
+<li><a href="#exports">Render and export</a></li>
+<li><a href="#keys">Keyboard shortcuts</a></li>
+<li><a href="#files">Where files live</a></li>
+<li><a href="#trouble">Troubleshooting</a></li>
+<li><a href="#honest">What Reel Desk does not do</a></li>
+</ol></nav>
+
+<h2 id="start">1. Start a project</h2>
+<p>Drop a video on the start screen or choose one with <b>Choose a video</b>. MP4, MOV, M4V, MKV, WebM and AVI are accepted, up to 8 GB. Reel Desk copies the file into its workspace, reads its size, frame rate, rotation and audio, and starts measuring it in the background. You can start working straight away; the timeline fills in when the measurement finishes.</p>
+<p>Every import becomes a project. Projects save automatically after each change. Open <b>Projects</b> in the top bar to switch between them, start a new one or delete one (deleting removes the project's copy of the source and its renders).</p>
+
+<h2 id="suggest">2. Suggested ranges</h2>
+<p>The <b>Clips</b> tab offers three ways to propose clips. Choose a length and how many, then <b>Suggest</b>. If you already have clips, you can <b>Replace</b> them or <b>Add to list</b>.</p>
+<table>
+<tr><th>Mode</th><th>How it picks</th></tr>
+<tr><td><b>Signals</b></td><td>Ranks windows by measured voice-like audio, loudness and visual cuts, then moves the edges onto nearby pauses and scene cuts so clips do not start mid-word. It does not understand speech.</td></tr>
+<tr><td><b>Transcript</b></td><td>Needs a transcript. Builds clips from whole sentences and ranks them by how densely people speak, an optional keyword and the voice-like audio under them.</td></tr>
+<tr><td><b>Even</b></td><td>Spreads clips evenly across the video. Useful as a neutral starting point.</td></tr>
+</table>
+<p>Every suggestion shows the reason it was chosen, for example “Measured: voice-like audio 92%, 2 pauses, starts after a pause”, and a score out of 100. The score only compares suggestions within this video.</p>
+<p><b>+ Manual clip</b> or <kbd>N</kbd> adds a clip at the playhead. Untick <b>Keep</b> on a clip to leave it out of “Render kept clips”, and use <b>Remove unkept</b> to clear them.</p>
+
+<h2 id="timeline">3. Timeline and trimming</h2>
+<p>The timeline shows the measured sound in half-second bars: orange for voice-like audio, blue-grey for steady sound such as music or noise, and gaps for silence. White ticks are scene cuts. Clips sit underneath as numbered bars.</p>
+<ul>
+<li>Click to move the playhead. Drag a clip's left or right edge to trim it; edges snap to pauses, scene cuts and the playhead. Hold <kbd>Alt</kbd> while dragging to turn snapping off.</li>
+<li><kbd>Ctrl</kbd> + mouse wheel zooms; the wheel on its own scrolls when zoomed in.</li>
+<li>In the clip card you can type exact in and out times, nudge them by a tenth of a second, or press <kbd>I</kbd> and <kbd>O</kbd> to set them from the playhead.</li>
+</ul>
+
+<h2 id="framing">4. Framing</h2>
+<p>When the output shape differs from the source, Reel Desk crops. The bright frame over the video shows what stays in the shot for the selected clip. Drag it to choose the area, or use the two <b>Framing</b> sliders in the clip card. Each clip keeps its own framing.</p>
+<p>If you would rather keep the whole picture, set <b>Fit</b> to <b>Blur-fill</b> in the Output tab: the full frame is shown over a blurred, enlarged copy of itself.</p>
+
+<h2 id="transcript">5. Transcript and captions</h2>
+<p>Import an <code>.srt</code> or <code>.vtt</code> file in the <b>Transcript</b> tab, for example one exported from your recording tool or a captioning service. Then you can:</p>
+<ul>
+<li>search it, click a line to jump there, and double-click a line to correct its text;</li>
+<li>click a line, then <kbd>Shift</kbd>-click another, and choose <b>Make clip</b> to turn the passage into a clip;</li>
+<li>download the corrected transcript as SRT or VTT;</li>
+<li>burn captions into renders, save a sidecar <code>.srt</code> for each render, or both (Output tab).</li>
+</ul>
+<h3>Optional: transcribe on this computer</h3>
+<p>If you install the optional <code>faster-whisper</code> package (double-click <code>Enable-Transcription.bat</code>, or run <code>Enable-Transcription.sh</code> on macOS/Linux), a <b>Transcribe</b> box appears. Choose a model, download it once (this is the only time Reel Desk uses the internet, and only when you press the button), then transcribe. Transcription runs on the CPU; the <i>tiny</i> model is quickest, <i>small</i> is the most accurate of the three. Always read the result before burning it in.</p>
+
+<h2 id="output">6. Output settings</h2>
+<table>
+<tr><th>Setting</th><th>Choices</th></tr>
+<tr><td>Formats</td><td>9:16 vertical, 1:1 square, 4:5 portrait, 16:9 wide. Tick several to get one file per clip and format.</td></tr>
+<tr><td>Quality</td><td>1080p (1080×1920 for vertical) or 720p for smaller files.</td></tr>
+<tr><td>Fit</td><td>Crop (uses each clip's framing) or Blur-fill.</td></tr>
+<tr><td>Look</td><td>Clean, Editorial (accent bar under the title) or Noir (black and white).</td></tr>
+<tr><td>Audio</td><td>Original, or Even loudness (normalised to about −14 LUFS, the level most short-video apps play at). Short fades are added at both ends to avoid clicks.</td></tr>
+<tr><td>Captions</td><td>Off, Burn in, Sidecar SRT, or both. Style: box, outline or minimal; position: lower, middle or upper; size.</td></tr>
+<tr><td>Brand</td><td>Apply your brand kit (logo, accent colour, font).</td></tr>
+</table>
+<p>A clip's <b>Title</b> is drawn at the top of the frame. Long titles wrap; characters outside the Latin alphabet use a system font that has them.</p>
+
+<h2 id="brand">7. Brand kit</h2>
+<p>Open <b>Brand kit</b> in the top bar to set a name, accent colour, logo corner, a PNG logo (transparent background works best) and a TTF or OTF font for titles and captions. The brand kit is shared by all projects and is used when <b>Brand</b> is ticked in the Output tab. Only use fonts and logos you have the right to use.</p>
+
+<h2 id="exports">8. Render and export</h2>
+<p>In the <b>Exports</b> tab, <b>Render kept clips</b> renders every kept clip in every ticked format; <b>Render selected clip</b> renders just one. Renders run one at a time in a queue that shows progress; you can cancel a queued or running job and keep editing meanwhile.</p>
+<p>Each finished file is checked before it is shown: size, codec, duration, audio presence and a full decode pass. The card lists those checks. Then you can preview it with the platform safe-zone guides, download the MP4 (and SRT), or delete it.</p>
+<p><b>Download all (ZIP)</b> bundles every render with its captions and a report. <b>Report .csv</b> and <b>.json</b> list each clip's times, reason, title and files, which is handy for a spreadsheet or a client. <b>Open folder</b> opens the outputs folder on this computer.</p>
+<p><b>Posting copy (optional).</b> Reel Desk ships with a Claude skill, <i>Reel Desk copy</i>, in the <code>skill</code> folder. Give Claude your ZIP or <code>report.json</code> and it writes a hook, title, caption and hashtags for each clip from that clip's transcript, then saves a posting sheet (CSV and Markdown). The report includes each clip's transcript text, so import subtitles or transcribe first. This step runs in Claude, not in Reel Desk, and shares the report text with Claude (never the videos).</p>
+
+<h2 id="keys">9. Keyboard shortcuts</h2>
+<p>Shortcuts work when you are not typing in a field. Press <kbd>?</kbd> in the editor to see them.</p>
+<table>
+<tr><td><kbd>Space</kbd></td><td>Play / pause</td></tr>
+<tr><td><kbd>J</kbd> / <kbd>L</kbd></td><td>Back / forward 1 second</td></tr>
+<tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>Step one frame; with <kbd>Shift</kbd>, 5 seconds</td></tr>
+<tr><td><kbd>I</kbd> / <kbd>O</kbd></td><td>Set in / out of the selected clip at the playhead</td></tr>
+<tr><td><kbd>N</kbd></td><td>New clip at the playhead</td></tr>
+<tr><td><kbd>P</kbd></td><td>Play the selected clip</td></tr>
+<tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Previous / next clip</td></tr>
+<tr><td><kbd>K</kbd></td><td>Keep / un-keep the selected clip</td></tr>
+<tr><td><kbd>Delete</kbd></td><td>Remove the selected clip</td></tr>
+<tr><td><kbd>R</kbd></td><td>Render kept clips</td></tr>
+<tr><td><kbd>Ctrl</kbd> <kbd>S</kbd></td><td>Save now</td></tr>
+</table>
+
+<h2 id="files">10. Where files live</h2>
+<p>Everything is kept in the <code>workspace</code> folder next to the app unless you start it with <code>--workspace PATH</code>. The Projects dialog shows the exact path. Inside are <code>sources</code> (copies of your videos), <code>projects</code> (one small JSON file per project), <code>analysis</code>, <code>outputs</code> and <code>brand</code>. You can back up or move the whole folder; delete it to remove everything.</p>
+<p>Start options: <code>--port 8765</code> picks a fixed port (by default any free port is used), <code>--no-browser</code> skips opening the browser, <code>--verbose</code> prints each request.</p>
+
+<h2 id="trouble">11. Troubleshooting</h2>
+<h3>“FFmpeg was not found”</h3>
+<p>Reel Desk needs FFmpeg and FFprobe. On Windows, double-click <code>Install-FFmpeg.bat</code> in the app folder (it uses winget and asks first), or install FFmpeg yourself and make sure <code>ffmpeg</code> works in a new terminal. On macOS: <code>brew install ffmpeg</code>. On Linux: your package manager, for example <code>sudo apt install ffmpeg</code>. Restart Reel Desk afterwards. If FFmpeg is somewhere unusual, set <code>FFMPEG</code> and <code>FFPROBE</code> to the full paths.</p>
+<h3>A video will not import</h3>
+<p>The message says why: no video stream, too short, damaged, or not enough disk space. Re-export damaged files from the original app, or remux them with <code>ffmpeg -i in.mov -c copy out.mp4</code>.</p>
+<h3>The preview does not play but renders work</h3>
+<p>Some codecs (for example HEVC in some browsers, or ProRes) cannot play in a browser. Rendering still works because FFmpeg decodes them. For smooth editing, convert to H.264 first.</p>
+<h3>Which address?</h3>
+<p>Reel Desk picks a free port each time it starts, opens your browser there and prints the address in its window. Keep that window open while you work; closing it (or <b>Quit</b>) stops Reel Desk.</p>
+
+<h2 id="honest">12. What Reel Desk does not do</h2>
+<div class="note">Suggestions come from measurements (sound level, voice-like modulation, pauses, scene cuts) and, if you have one, your transcript. Reel Desk does not watch or understand the video, does not predict virality and does not post to any platform. Always review clips before publishing, and only process media you have the rights to use.</div>
+<p>Reel Desk sends no telemetry and loads no remote fonts or scripts. The only network request it can make is the optional transcription model download, and only when you press that button.</p>
+</div>
+</body>
+</html>
