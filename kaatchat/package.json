@@ -46,5 +46,16 @@
     "typescript-eslint": "^8.70.1",
     "vite": "^8.3.1",
     "vitest": "^5.0.2"
+  },
+  "overrides": {
+    "linkedom": {
+      "htmlparser2": "^12.0.0"
+    },
+    "@hyperframes/lint": {
+      "htmlparser2": "^12.0.0"
+    },
+    "@hyperframes/studio-server": {
+      "parse5": "^8.1.1"
+    }
   }
 }

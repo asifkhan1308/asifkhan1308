@@ -166,12 +166,12 @@ Baseline first, then a review of the code paths that handle secrets, files and t
 | U3 (Editor) | At 560 px and below, the transport and timeline toolbars wrap, so Mix and Zoom are no longer cut off. Play keeps its width, the timecode stays on one line, and the duplicate Split button is hidden. Cost: the preview area is 48 px shorter (526 → 478 px), and the transport takes two rows at 375 px. At 480 px and below the Ask box is hidden: beside the new Video/Motion switch it shrank to an icon covering the jobs button, and the spark button opens the same AI prompt. | at 375 px: timeline toolbar overflow 148 → 0 px, Play 20 → 36 px wide, zoom slider 16 → 24 px tall; new e2e test |
 | U4 | Superseded: `main` removed the Motion Design tool while this branch was open, so the thumbnail fix was dropped in the merge. | tool no longer exists |
 | Lint | Two hook-dependency warnings resolved (one is an intentional mount-only effect, now commented). | `npm run lint`: 0 errors, 0 warnings |
-| Dependencies | `npm audit fix` (lockfile only, within existing ranges). | 0 findings before merging `main`. After it, **10 high**, all from `domutils` through the pinned `@hyperframes/player` 0.10.35. That code is not in the shipped bundle. Fix: move the player to 0.10.63 or later (open) |
+| Dependencies | `npm audit fix` (lockfile only, within existing ranges). | 0 findings before merging `main`. After it, **10 high**, all from `domutils` through the pinned `@hyperframes/player` 0.10.35. That code is not in the shipped bundle. **Fixed 24 Dec** with `overrides` for `htmlparser2` and `parse5` in `package.json`: 0 findings, and the built app is byte-for-byte identical. Updating the player does not fix it (0.10.63 and 0.10.69 both report 11). Remove the overrides once the player's own dependencies move to fixed versions |
 | Headers | `X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'` and HSTS on both Vercel configs: other sites cannot frame the app, but its own frames load (the HyperFrames player needs one). | HyperFrames e2e tests pass on a build served with these framing headers; HSTS not checked on a live deployment |
 
 ### After (verified)
 
-`tsc -b` clean · lint 0 errors, 0 warnings · unit **340 passed**, 1 skipped · e2e **93 passed**, 3 skipped, 0 failed · desktop policy tests 11 passed · `npm audit` 10 high (see Dependencies) · production build succeeds. Measured after merging `main` on 23 Dec.
+`tsc -b` clean · lint 0 errors, 0 warnings · unit **340 passed**, 1 skipped · e2e **93 passed**, 3 skipped, 0 failed · desktop policy tests 11 passed · `npm audit` 0 (since 24 Dec, see Dependencies) · production build succeeds. Measured after merging `main` on 23 Dec.
 
 ### Updated scores
 
