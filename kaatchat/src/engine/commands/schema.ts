@@ -143,21 +143,13 @@ export function validatePlan(input: unknown): ValidationResult {
   };
 }
 
-/**
- * Pull the first JSON object out of a model reply. Models sometimes wrap
- * JSON in prose or code fences; we accept that, but nothing else.
- */
-export function extractJson(text: string): unknown {
-  const trimmed = text.trim();
-  const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
-  const body = fence ? fence[1] : trimmed;
-  const start = body.indexOf('{');
-  if (start < 0) throw new Error('The reply contained no JSON object.');
+/** End index (exclusive) of the object opening at `start`, or -1 when it never closes. */
+function objectEnd(s: string, start: number): number {
   let depth = 0;
   let inStr = false;
   let esc = false;
-  for (let i = start; i < body.length; i++) {
-    const ch = body[i];
+  for (let i = start; i < s.length; i++) {
+    const ch = s[i];
     if (inStr) {
       if (esc) esc = false;
       else if (ch === '\\') esc = true;
@@ -166,7 +158,45 @@ export function extractJson(text: string): unknown {
     }
     if (ch === '"') inStr = true;
     else if (ch === '{') depth++;
-    else if (ch === '}' && --depth === 0) return JSON.parse(body.slice(start, i + 1));
+    else if (ch === '}' && --depth === 0) return i + 1;
   }
-  throw new Error('The reply contained an unterminated JSON object.');
+  return -1;
+}
+
+/**
+ * Pull the JSON object out of a model reply. Models sometimes wrap it in prose
+ * or code fences, and the prose may hold braces of its own ("the {intro} clip"),
+ * so the longest object that really is JSON wins. A reply that was cut off is an
+ * error, never a guess at its inner parts.
+ */
+export function extractJson(text: string): unknown {
+  const body = text.trim();
+  let best: { value: unknown; length: number } | null = null;
+  let failure: unknown = null;
+  let at = body.indexOf('{');
+  if (at < 0) throw new Error('The reply contained no JSON object.');
+  while (at >= 0) {
+    const end = objectEnd(body, at);
+    let next = at + 1;
+    if (end < 0) {
+      // `{"…` that never closes is a cut-off object; a lone brace in prose is just skipped.
+      if (/^\{\s*"/.test(body.slice(at, at + 40))) {
+        failure = new Error('The reply contained an unterminated JSON object.');
+        break;
+      }
+    } else {
+      try {
+        const value: unknown = JSON.parse(body.slice(at, end));
+        if (!best || end - at > best.length) best = { value, length: end - at };
+        next = end;
+      } catch (e) {
+        failure ??= e;
+        // Broken JSON is reported as such; braces in prose are stepped into.
+        if (/^\{\s*"/.test(body.slice(at, at + 40))) next = end;
+      }
+    }
+    at = body.indexOf('{', next);
+  }
+  if (best) return best.value;
+  throw failure ?? new Error('The reply contained no JSON object.');
 }

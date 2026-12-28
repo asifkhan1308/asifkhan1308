@@ -18,6 +18,12 @@ One repository holds both the software and the website: the editor in `kaatchat/
 - **iOS export:** editing works in Safari; exporting depends on WebCodecs in the iOS version.
 - **Overlapping clips of the same video** share one decoder (wrong frame when they play at the same moment).
 
+### Fixed on 28 December 2026 (found by driving the editor the way Claude does)
+- **Titles drifted when footage was cut.** Titles and graphics now stay on the footage they were placed on through every cut, trim, move and hook; a watermark always covers the whole edit. A title whose footage is all gone is kept at the cut and the plan says so. (`followClips` in `src/engine/timeline.ts`)
+- **An edit made just before a reload was lost**, and a normal reload asked to "recover" work. The last save is now also written synchronously as the page leaves and finished on the next visit; the recovery question is kept for real crashes. Projects too large for the browser's localStorage still rely on the normal save. (`saveOnLeave` in `src/engine/persist.ts`)
+- **Steps that did nothing were reported as done.** Ranges outside the edit and unknown clips are refused, amounts are the real ones, and a plan that changes nothing cannot be applied.
+- **Claude replies:** a plan is found even when the text around it has braces; cut-off, overloaded and other failures are explained in plain words.
+
 ### Broken (found and fixed in this round)
 - **"Add a title…" with a capital letter did nothing** in the built-in engine, and "a kinetic/lower third title" was not understood. Fixed, with tests.
 

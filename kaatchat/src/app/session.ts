@@ -4,7 +4,7 @@
 import { EditorStore } from '../engine/store';
 import { JobQueue } from '../engine/jobs';
 import { analyzeAudio, analyzeFrames, importFile, matchesAsset, media, transcribe, ImportError } from '../engine/media';
-import { autosave, getFont, getIndex, getMedia, putIndex, putMedia, registerFont, saveProject, MAX_STORED_BYTES } from '../engine/persist';
+import { autosave, getFont, getIndex, getMedia, putIndex, putMedia, registerFont, saveOnLeave, saveProject, MAX_STORED_BYTES } from '../engine/persist';
 import { parseSubtitles } from '../engine/transcript';
 import type { MediaAsset, ProjectDoc, ProjectIndex } from '../engine/types';
 import { getPrefs } from './prefs';
@@ -71,11 +71,20 @@ export class EditorSession {
     }, 700);
   }
 
+  /** The page is closing or reloading: keep the edit even if the page is gone before the normal save finishes. */
+  saveLeaving() {
+    if (!this.dirty) return;
+    saveOnLeave(this.store.project);
+    void this.save().catch(() => undefined);
+  }
+
   async save() {
+    const version = this.store.version;
     await saveProject(this.store.project);
-    this.lastSavedVersion = this.store.version;
+    this.lastSavedVersion = version;
     this.savedAt = Date.now();
-    this.dirty = false;
+    // An edit made while this was being written is still unsaved.
+    this.dirty = this.store.version !== version;
   }
 
   // ---------------------------------------------------------------- import

@@ -6,7 +6,9 @@ import type { Clip, EditView, ProjectIndex, TimeRange } from '../types';
 import { ASPECTS } from '../types';
 import type { Command, EditPlan } from './schema';
 import {
+  clampOverlays,
   clipLength,
+  followClips,
   keepTimelineRanges,
   locate,
   moveClip,
@@ -51,7 +53,33 @@ function withClips(doc: EditView, clips: Clip[]): EditView {
   return { ...doc, clips };
 }
 
+/** Commands that keep every cut where it is, or (Brand Kit) move the layers themselves. */
+const LAYERS_STAY = new Set<Command['type']>(['apply_brand', 'switch_angle']);
+
+/** Runs one command. Titles and graphics stay on the footage they were placed on. */
 export function applyCommand(doc: EditView, cmd: Command, ctx: ExecContext): ExecResult {
+  const r = execute(doc, cmd, ctx);
+  if (r.doc.clips === doc.clips || !doc.overlays.length || LAYERS_STAY.has(cmd.type)) return r;
+  const f = followClips(r.doc.overlays, doc.clips, r.doc.clips);
+  if (f.overlays === r.doc.overlays && !f.orphaned) return r;
+  const notes = f.orphaned ? [...r.notes, `${f.orphaned} title(s) or graphic(s) sat on footage that was cut; kept at the cut, so check them`] : r.notes;
+  return { doc: { ...r.doc, overlays: f.overlays }, notes };
+}
+
+/** Throws unless every id is a clip in the edit, so a wrong id is never reported as done. */
+function requireClips(doc: EditView, ids: readonly string[] | undefined) {
+  for (const i of ids ?? []) requireClip(doc, i);
+}
+
+/** Seconds of the edit these ranges cover. Throws when they all lie outside it. */
+function coveredSeconds(doc: EditView, ranges: readonly TimeRange[]): number {
+  const total = sequenceDuration(doc.clips);
+  const s = normalizeRanges(ranges).reduce((a, r) => a + Math.max(0, Math.min(r.end, total) - r.start), 0);
+  if (s <= 0) throw new CommandError(`That range is outside the edit, which is ${total.toFixed(1)}s long.`);
+  return s;
+}
+
+function execute(doc: EditView, cmd: Command, ctx: ExecContext): ExecResult {
   const { index, newId } = ctx;
   switch (cmd.type) {
     case 'split_clip': {
@@ -76,13 +104,14 @@ export function applyCommand(doc: EditView, cmd: Command, ctx: ExecContext): Exe
       return { doc: withClips(doc, moveClip(doc.clips, cmd.clipId, cmd.toIndex)), notes: ['Moved 1 clip'] };
     }
     case 'remove_ranges': {
-      const total = normalizeRanges(cmd.ranges).reduce((a, r) => a + r.end - r.start, 0);
+      const total = coveredSeconds(doc, cmd.ranges);
       return {
         doc: withClips(doc, removeTimelineRanges(doc.clips, cmd.ranges, newId)),
         notes: [`Cut ${cmd.ranges.length} range(s), ${total.toFixed(1)}s`],
       };
     }
     case 'keep_ranges': {
+      coveredSeconds(doc, cmd.ranges);
       return {
         doc: withClips(doc, keepTimelineRanges(doc.clips, cmd.ranges, newId)),
         notes: [`Kept ${cmd.ranges.length} range(s)`],
@@ -218,9 +247,15 @@ export function applyCommand(doc: EditView, cmd: Command, ctx: ExecContext): Exe
     }
     case 'add_text': {
       const o = textOverlay(newId(), cmd.text, cmd.start, cmd.duration, { position: cmd.position, anim: cmd.animation });
-      return { doc: { ...doc, overlays: [...doc.overlays, o] }, notes: [`Added “${cmd.text.slice(0, 40)}” at ${cmd.start.toFixed(1)}s (${cmd.animation})`] };
+      // Past the end of the edit it is moved back inside; say where it really went.
+      const total = sequenceDuration(doc.clips);
+      const [placed] = clampOverlays([o], total);
+      const notes = [`Added “${cmd.text.slice(0, 40)}” at ${placed.start.toFixed(1)}s (${cmd.animation})`];
+      if (placed.start < cmd.start - 0.001) notes.push(`The edit ends at ${total.toFixed(1)}s, so it was moved back from ${cmd.start.toFixed(1)}s`);
+      return { doc: { ...doc, overlays: [...doc.overlays, placed] }, notes };
     }
     case 'set_look': {
+      requireClips(doc, cmd.clipIds);
       const look = LOOKS[cmd.look];
       const only = cmd.clipIds ? new Set(cmd.clipIds) : null;
       let n = 0;
@@ -232,6 +267,7 @@ export function applyCommand(doc: EditView, cmd: Command, ctx: ExecContext): Exe
       return { doc: withClips(doc, clips), notes: [`${look.label} look on ${n} clip(s)`] };
     }
     case 'set_transitions': {
+      if (doc.clips.length < 2 && cmd.kind !== 'cut') return { doc, notes: ['No transition added: there are no cuts yet'] };
       const clips = doc.clips.map((c, i) => (i === 0 ? c : { ...c, transition: cmd.kind === 'cut' ? undefined : { kind: cmd.kind, duration: cmd.duration } }));
       return { doc: withClips(doc, clips), notes: [cmd.kind === 'cut' ? 'Plain cuts' : `${cmd.kind} (${cmd.duration}s) on ${Math.max(0, clips.length - 1)} cut(s)`] };
     }
@@ -281,6 +317,7 @@ export function applyCommand(doc: EditView, cmd: Command, ctx: ExecContext): Exe
       };
     }
     case 'reduce_noise': {
+      requireClips(doc, cmd.clipIds);
       const target = (c: Clip) => (!cmd.clipIds || cmd.clipIds.includes(c.id)) && !!doc.assets[c.assetId]?.hasAudio;
       const hit = doc.clips.filter(target);
       if (!hit.length) throw new CommandError('There are no clips with sound to clean up.');
@@ -362,6 +399,8 @@ export interface PlanPreview {
   doc: EditView;
   steps: { command: Command; notes: string[]; error?: string }[];
   ok: boolean;
+  /** Every step ran, but the edit would be exactly as it was. */
+  unchanged: boolean;
   before: { duration: number; clips: number; aspect: string };
   after: { duration: number; clips: number; aspect: string };
 }
@@ -390,7 +429,8 @@ export function previewPlan(doc: EditView, plan: EditPlan, ctx: ExecContext): Pl
     steps.push({ command: plan.commands[plan.commands.length - 1], notes: [], error: 'This plan would remove every clip.' });
   }
   const stat = (d: EditView) => ({ duration: sequenceDuration(d.clips), clips: d.clips.length, aspect: d.aspect });
-  return { doc: cur, steps, ok, before: stat(doc), after: stat(cur) };
+  const unchanged = ok && (cur === doc || JSON.stringify(cur) === JSON.stringify(doc));
+  return { doc: cur, steps, ok, unchanged, before: stat(doc), after: stat(cur) };
 }
 
 /** Timeline time under the playhead, for commands that need "here". */

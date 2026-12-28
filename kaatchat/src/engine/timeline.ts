@@ -56,6 +56,87 @@ export function clampProjectOverlays(p: ProjectDoc): ProjectDoc {
   return changed ? { ...p, sequences } : p;
 }
 
+/** A title keeps at least this much (or its own length, if shorter) when cuts remove part of what it sat on. */
+const MIN_READABLE = 1;
+
+/**
+ * Keeps every layer on the footage it was placed on when clips are cut,
+ * trimmed or moved: it starts at the first surviving moment under it and lasts
+ * as long as that footage does. A watermark stays over the whole edit. When all
+ * the footage under a layer is gone, the layer is kept, at the cut, and counted
+ * in `orphaned` so the person can be told.
+ */
+export function followClips(overlays: readonly Overlay[], before: readonly Clip[], after: readonly Clip[]): { overlays: Overlay[]; orphaned: number } {
+  const total = sequenceDuration(before);
+  const newTotal = sequenceDuration(after);
+  if (!overlays.length || !(total > EPS) || !(newTotal > EPS)) return { overlays: overlays as Overlay[], orphaned: 0 };
+
+  // Cutting a clip keeps its id on the first piece; the pieces with new ids follow it.
+  type Piece = { clip: Clip; start: number };
+  const known = new Set(before.map((c) => c.id));
+  const pieces = new Map<string | null, Piece[]>();
+  let owner: string | null = null;
+  let t = 0;
+  for (const clip of after) {
+    if (known.has(clip.id)) owner = clip.id;
+    const list = pieces.get(owner);
+    if (list) list.push({ clip, start: t });
+    else pieces.set(owner, [{ clip, start: t }]);
+    t += clipLength(clip);
+  }
+  // Pieces ahead of every known clip are copies placed at the start (a hook): used only when the original is gone.
+  const find = (c: Clip, a: number, b: number): TimeRange[] => {
+    for (const key of [c.id, null]) {
+      const hits: TimeRange[] = [];
+      for (const p of pieces.get(key) ?? []) {
+        if (p.clip.assetId !== c.assetId) continue;
+        const s = Math.max(a, p.clip.in);
+        const e = Math.min(b, p.clip.out);
+        if (e - s > EPS) hits.push({ start: p.start + s - p.clip.in, end: p.start + e - p.clip.in });
+      }
+      if (hits.length) return hits;
+    }
+    return [];
+  };
+  /** Where the footage just before clip `i`, source time `at`, now ends. */
+  const cutPoint = (i: number, at: number): number => {
+    for (let k = i; k >= 0; k--) {
+      const own = (pieces.get(before[k].id) ?? []).filter((p) => k < i || p.clip.in < at - EPS);
+      const last = own[own.length - 1];
+      if (last) return last.start + Math.min(clipLength(last.clip), k < i ? Infinity : at - last.clip.in);
+    }
+    return 0;
+  };
+
+  let orphaned = 0;
+  let changed = false;
+  const out = overlays.map((o) => {
+    let start = o.start;
+    let duration = o.duration;
+    if (o.role === 'watermark' && o.start <= EPS && o.start + o.duration >= total - EPS) duration = newTotal;
+    else if (o.start < total - EPS) {
+      const under = timelineToSource(before, { start: o.start, end: o.start + o.duration });
+      let run: TimeRange | null = null;
+      for (const u of under)
+        for (const h of find(before[u.clipIndex], u.start, u.end)) {
+          if (!run) run = { ...h };
+          else if (Math.abs(h.start - run.end) < 1e-3) run.end = h.end;
+        }
+      if (run) {
+        start = run.start;
+        duration = Math.max(run.end - run.start, Math.min(o.duration, MIN_READABLE));
+      } else if (under.length) {
+        orphaned++;
+        start = cutPoint(under[0].clipIndex, under[0].start);
+      }
+    }
+    if (Math.abs(start - o.start) < 1e-3 && Math.abs(duration - o.duration) < 1e-3) return o;
+    changed = true;
+    return { ...o, start, duration };
+  });
+  return { overlays: changed ? out : (overlays as Overlay[]), orphaned };
+}
+
 /** Timeline start time of every clip. */
 export function clipStarts(clips: readonly Clip[]): number[] {
   const starts: number[] = [];

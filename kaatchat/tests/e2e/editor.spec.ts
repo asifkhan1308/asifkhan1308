@@ -100,7 +100,7 @@ test('import → measure → ask → reel → captions → export', async ({ pag
   expect(info.audio).toMatch(/^aac/);
 });
 
-test('transcript editing cuts the video; crash recovery restores unsaved work', async ({ page }) => {
+test('transcript editing cuts the video; crash recovery restores unsaved work', async ({ page, context }) => {
   await importFromHome(page);
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: '.srt / .vtt' }).click();
@@ -120,18 +120,19 @@ test('transcript editing cuts the video; crash recovery restores unsaved work', 
   await page.getByRole('button', { name: 'Cut selection' }).click();
   expect(await timelineSeconds(page)).toBeLessThan(d1 - 0.3);
 
-  // Leave without saving (simulated crash: autosave exists, saved copy older).
+  // The tab crashes, so nothing runs on the way out: autosave exists, saved copy older.
   await page.waitForTimeout(1200); // autosave debounce
   const url = page.url();
-  await page.evaluate(() => {
-    window.addEventListener('pagehide', (e) => e.stopImmediatePropagation(), { capture: true });
-  });
-  await page.goto('about:blank');
-  await page.goto(url);
-  const dlg = page.getByRole('dialog', { name: 'Recovered project' });
+  const cdp = await context.newCDPSession(page);
+  const crashed = page.waitForEvent('crash');
+  void cdp.send('Page.crash').catch(() => undefined);
+  await crashed;
+  const next = await context.newPage();
+  await next.goto(url);
+  const dlg = next.getByRole('dialog', { name: 'Recovered project' });
   await expect(dlg).toBeVisible();
   await dlg.getByRole('button', { name: 'Restore' }).click();
-  expect(await timelineSeconds(page)).toBeLessThan(d1 - 0.3);
+  expect(await timelineSeconds(next)).toBeLessThan(d1 - 0.3);
 });
 
 test('built-in commands are honest about what they cannot do', async ({ page }) => {

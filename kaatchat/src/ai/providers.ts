@@ -177,6 +177,8 @@ class ClaudeProvider implements AIProvider {
         { signal: req.signal },
       );
       if (msg.stop_reason === 'refusal') throw new AIError('Claude declined this request.', 'refused');
+      if (msg.stop_reason === 'max_tokens')
+        throw new AIError('Claude ran out of room before finishing its reply, so nothing was changed. Try asking for fewer changes at once.', 'bad-output');
       const text = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
       if (!text) throw new AIError('Claude returned an empty reply.', 'bad-output');
       return text;
@@ -204,7 +206,12 @@ class ClaudeProvider implements AIProvider {
     // Our transport's own errors (timeout, offline, no key) arrive wrapped by the SDK.
     if (e instanceof Anthropic.APIConnectionError && e.cause instanceof AIError) return e.cause;
     if (e instanceof Anthropic.APIConnectionError) return new AIError('Could not reach Anthropic. Check your connection.', 'network');
-    if (e instanceof Anthropic.APIError) return new AIError(`Anthropic returned ${e.status}: ${e.message}`.slice(0, 280), 'server');
+    if (e instanceof Anthropic.APIError) {
+      if (e.status === 529 || e.status === 503) return new AIError('Claude is overloaded right now. Nothing was changed; try again in a minute.', 'server');
+      // The SDK's message is the raw response body; show only the sentence inside it.
+      const detail = (e.error as { error?: { message?: string } } | undefined)?.error?.message;
+      return new AIError(`Anthropic returned ${e.status}${detail ? `: ${detail}` : '.'}`.slice(0, 280), 'server');
+    }
     return e;
   }
 }

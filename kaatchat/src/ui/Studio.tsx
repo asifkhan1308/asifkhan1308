@@ -209,7 +209,7 @@ function Ask({ session, ask, time }: Props) {
         return;
       }
       const preview = store.preview(out.plan);
-      if (preview.ok && isSimple(out.plan)) apply(out.plan, r);
+      if (preview.ok && !preview.unchanged && isSimple(out.plan)) apply(out.plan, r);
       else setPending({ request: r, plan: out.plan, preview, via: out.via === 'rules' ? 'Built-in commands' : `${info.name} · ${ai.providers[ai.active].model}${out.repaired ? ' (repaired once)' : ''}` });
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') setError('Cancelled. Nothing was changed.');
@@ -367,8 +367,9 @@ function PlanCard({
       </div>
       <p className="faint tiny">Planned by {pending.via}. Measured by Kaatchat on this device. One undo reverts all of it.</p>
       {!preview.ok && <p className="note err">This plan cannot be applied as proposed, so nothing will change.</p>}
+      {preview.unchanged && <p className="note warn">This would not change anything in your edit, so there is nothing to apply.</p>}
       <div className="row" style={{ flexWrap: 'wrap' }}>
-        <button className="btn primary" onClick={onApply} disabled={!preview.ok}>
+        <button className="btn primary" onClick={onApply} disabled={!preview.ok || preview.unchanged}>
           <Icon name="check" size={14} /> {t('ai.apply')}
         </button>
         <button className="btn" onClick={onCancel}>

@@ -253,9 +253,10 @@ function EditorView({ session, feedback, onFeedbackSeen }: { session: EditorSess
     const onHide = () => {
       if (session.dirty) void session.save().catch(() => undefined);
     };
-    window.addEventListener('pagehide', onHide);
+    const onLeave = () => session.saveLeaving();
+    window.addEventListener('pagehide', onLeave);
     return () => {
-      window.removeEventListener('pagehide', onHide);
+      window.removeEventListener('pagehide', onLeave);
       onHide();
     };
   }, [session]);
