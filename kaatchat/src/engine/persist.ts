@@ -66,6 +66,60 @@ export async function saveProject(doc: ProjectDoc): Promise<void> {
   const rec: StoredProject = { doc, savedAt: Date.now() };
   await tx('projects', 'readwrite', (s) => s.put(rec, doc.id));
   await tx('autosave', 'readwrite', (s) => s.delete(doc.id));
+  dropLeaving(doc.id, rec.savedAt);
+}
+
+// A page that is closing or reloading may be gone before IndexedDB commits, so
+// the final save is also written to localStorage, which is synchronous. It is
+// moved into the saved slot the next time projects are read.
+const LEAVING = 'kaatchat:leaving:';
+
+/** Call while the page is going away. Returns false when it did not fit; the normal save is still attempted. */
+export function saveOnLeave(doc: ProjectDoc): boolean {
+  try {
+    localStorage.setItem(LEAVING + doc.id, JSON.stringify({ doc, savedAt: Date.now() } satisfies StoredProject));
+    return true;
+  } catch {
+    // Too big for localStorage: do not leave an older copy behind.
+    dropLeaving(doc.id);
+    return false;
+  }
+}
+
+/** Forget the copy made on leaving; with `upTo`, only one made at or before that time. */
+function dropLeaving(id: string, upTo = Infinity) {
+  try {
+    const raw = localStorage.getItem(LEAVING + id);
+    if (raw && (upTo === Infinity || (JSON.parse(raw) as StoredProject).savedAt <= upTo)) localStorage.removeItem(LEAVING + id);
+  } catch {
+    /* no localStorage, or an unreadable copy */
+  }
+}
+
+/** Finish the save a closing page started, unless something newer was saved since. */
+async function settleLeaving(id: string): Promise<void> {
+  let rec: StoredProject | null = null;
+  try {
+    rec = JSON.parse(localStorage.getItem(LEAVING + id) ?? 'null') as StoredProject | null;
+  } catch {
+    /* unreadable: dropped below */
+  }
+  if (rec?.doc?.id === id) {
+    const left = rec;
+    const saved = await tx<StoredProject | undefined>('projects', 'readonly', (s) => s.get(id));
+    if (!saved || saved.savedAt < left.savedAt) await tx('projects', 'readwrite', (s) => s.put(left, id));
+    const auto = await tx<StoredProject | undefined>('autosave', 'readonly', (s) => s.get(id));
+    if (auto && auto.savedAt <= left.savedAt) await tx('autosave', 'readwrite', (s) => s.delete(id));
+  }
+  dropLeaving(id, rec?.savedAt ?? Infinity);
+}
+
+function leavingIds(): string[] {
+  try {
+    return Object.keys(localStorage).filter((k) => k.startsWith(LEAVING)).map((k) => k.slice(LEAVING.length));
+  } catch {
+    return [];
+  }
 }
 
 export async function autosave(doc: ProjectDoc): Promise<void> {
@@ -73,6 +127,7 @@ export async function autosave(doc: ProjectDoc): Promise<void> {
 }
 
 export async function loadProject(id: string): Promise<{ saved: StoredProject | null; autosave: StoredProject | null }> {
+  await settleLeaving(id);
   const saved = (await tx<StoredProject | undefined>('projects', 'readonly', (s) => s.get(id))) ?? null;
   const auto = (await tx<StoredProject | undefined>('autosave', 'readonly', (s) => s.get(id))) ?? null;
   const fix = (r: StoredProject | null) => (r ? { ...r, doc: reviveProject(r.doc) } : null);
@@ -84,6 +139,7 @@ export async function discardAutosave(id: string) {
 }
 
 export async function listProjects(): Promise<ProjectSummary[]> {
+  for (const id of leavingIds()) await settleLeaving(id);
   const saved = (await tx<StoredProject[]>('projects', 'readonly', (s) => s.getAll())) ?? [];
   const autos = (await tx<StoredProject[]>('autosave', 'readonly', (s) => s.getAll())) ?? [];
   const autoById = new Map(autos.map((a) => [a.doc.id, a]));
