@@ -10,15 +10,18 @@
 //  * API keys are encrypted with the OS credential store (safeStorage) and are
 //    never returned to the renderer; AI requests are made here, only to the
 //    selected provider's own host, with the key added at the last moment
+//  * the Claude connection is off until turned on, uses no network port, and
+//    limits what it can read and write on disk (see connect.cjs)
 
 'use strict';
 
-const { app, BrowserWindow, protocol, net, shell, dialog, Menu, ipcMain, safeStorage, session } = require('electron');
+const { app, BrowserWindow, protocol, net, shell, dialog, Menu, ipcMain, safeStorage, session, clipboard } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { resolveInsideRoot, PROVIDERS, isProvider, checkProviderUrl, sanitizeHeaders, RELEASES_API, RELEASE_MANIFEST, updateFromManifest, pickUpdate, isAllowedDownload, sumFor } = require('./policy.cjs');
-const { createHash } = require('node:crypto');
+const connect = require('./connect.cjs');
+const { createHash, randomUUID } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { Readable, Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
@@ -213,6 +216,127 @@ async function checkFromMenu() {
 }
 
 // ---------------------------------------------------------------------------
+// Connect Claude (see connect.cjs)
+// ---------------------------------------------------------------------------
+
+const connectFile = () => path.join(app.getPath('userData'), 'connect.json');
+const exportDir = () => path.join(app.getPath('videos'), 'Kaatchat');
+let connectServer = null;
+let connectError = '';
+let lastCallAt = 0;
+/** Tool calls the page is working on: id → { resolve, paths it may open }. */
+const calls = new Map();
+/** One-time addresses for files a call asked to import. */
+const imports = new Map();
+/** Exports the page is about to save, by blob: address. */
+const savings = new Map();
+let pageReady = null;
+let markReady = null;
+const resetPage = () => {
+  pageReady = new Promise((r) => (markReady = r));
+  for (const c of calls.values()) c.resolve(toolError('Kaatchat reloaded before it finished, so it is not certain whether this was done. Check with get_project.'));
+  calls.clear();
+  imports.clear();
+};
+const toolError = (text) => ({ isError: true, content: [{ type: 'text', text }] });
+
+async function callPage(name, args) {
+  lastCallAt = Date.now();
+  // macOS keeps the app running with its window closed.
+  if (!mainWindow) createWindow();
+  const ready = await Promise.race([pageReady.then(() => true), new Promise((r) => setTimeout(() => r(false), 20_000))]);
+  if (!ready || !mainWindow) return toolError('Kaatchat is open but not ready. Try again in a moment.');
+  const id = randomUUID();
+  const asked = [...(Array.isArray(args.paths) ? args.paths : []), args.path].filter((p) => typeof p === 'string');
+  try {
+    return await new Promise((resolve) => {
+      calls.set(id, { resolve, paths: new Set(asked) });
+      mainWindow.webContents.send('kaatchat:connect-call', { id, name, args });
+    });
+  } finally {
+    calls.delete(id);
+    for (const [key, f] of imports) if (f.call === id) imports.delete(key);
+  }
+}
+
+async function stopConnect() {
+  const s = connectServer;
+  connectServer = null;
+  await s?.stop();
+}
+async function startConnect() {
+  await stopConnect();
+  connectError = '';
+  const c = connect.readConfig(connectFile());
+  if (!c.enabled) return;
+  const server = connect.createServer({ token: c.token, call: callPage });
+  try {
+    await connect.listen(server, c.address);
+    server.on('error', (e) => console.error('[kaatchat] connect:', e.message));
+    connectServer = server;
+  } catch (e) {
+    connectError = `The connection could not start: ${e.message}`;
+  }
+}
+
+function connectStatus() {
+  const c = connect.readConfig(connectFile());
+  const setup = connect.setupText({ exe: process.env.APPIMAGE || process.execPath, script: path.join(__dirname, 'connect-bridge.cjs'), config: connectFile() });
+  return { enabled: c.enabled, running: !!connectServer, frames: c.frames, error: connectError, lastCallAt, exportDir: exportDir(), setup };
+}
+
+function registerConnect() {
+  handle('kaatchat:connect-status', () => connectStatus());
+  handle('kaatchat:connect-set', async (enabled, frames) => {
+    const c = connect.readConfig(connectFile());
+    // A new token each time it is turned on: turning it off ends every earlier grant.
+    const token = enabled ? (c.enabled && c.token) || connect.newToken() : '';
+    connect.writeConfig(connectFile(), { ...c, enabled: enabled === true, frames: frames === true, token, address: connect.socketAddress(app.getPath('userData')), version: VERSION });
+    if (enabled !== c.enabled || !connectServer) await startConnect();
+    return connectStatus();
+  });
+  // The page has loaded and lists what it can do.
+  handle('kaatchat:connect-ready', (tools) => {
+    const c = connect.readConfig(connectFile());
+    if (Array.isArray(tools) && (c.version !== VERSION || JSON.stringify(c.tools) !== JSON.stringify(tools))) connect.writeConfig(connectFile(), { ...c, version: VERSION, tools });
+    markReady?.();
+  });
+  handle('kaatchat:connect-reply', (id, result) => {
+    calls.get(id)?.resolve(result);
+  });
+  handle('kaatchat:connect-copy', (which) => {
+    const s = connectStatus().setup;
+    clipboard.writeText(which === 'desktopJson' ? s.desktopJson : s.claudeCode);
+  });
+  // Only files named in the call being worked on, so the page cannot read others by itself.
+  handle('kaatchat:connect-open', (id, p) => {
+    if (!calls.get(id)?.paths.has(p)) throw new Error('That file was not part of the request.');
+    const f = connect.checkImport(p);
+    const key = randomUUID();
+    imports.set(key, { file: f.path, call: id });
+    return { url: `${APP_ORIGIN}/_import/${key}`, name: f.name, size: f.size };
+  });
+  // The page then downloads `url`; will-download saves it without a dialog, in one folder only.
+  handle('kaatchat:connect-save', (url, name) => {
+    if (!connectServer) throw new Error('The Claude connection was turned off, so the file was not saved.');
+    if (typeof url !== 'string' || !url.startsWith(`blob:${APP_ORIGIN}/`)) throw new Error('Bad request.');
+    fs.mkdirSync(exportDir(), { recursive: true });
+    const file = connect.exportPath(exportDir(), name);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        savings.delete(url);
+        reject(new Error('The file did not start saving.'));
+      }, 30_000);
+      savings.set(url, {
+        file,
+        started: () => clearTimeout(timer),
+        done: (ok) => (ok ? resolve(file) : reject(new Error(`Could not write ${file}. Check that the disk has room.`))),
+      });
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
 // IPC
 // ---------------------------------------------------------------------------
 
@@ -302,6 +426,7 @@ function registerIpc() {
 
   handle('kaatchat:update-check', () => checkForUpdate());
   handle('kaatchat:update-install', () => installUpdate());
+  registerConnect();
 }
 
 // ---------------------------------------------------------------------------
@@ -337,8 +462,14 @@ function createWindow() {
   });
 
   const wc = mainWindow.webContents;
+  resetPage();
+  // A new page has loaded (not a #hash change); it says when it is ready.
+  wc.on('did-navigate', resetPage);
   // A crashed or killed renderer leaves a blank window; say why in the log.
-  wc.on('render-process-gone', (_e, d) => console.error(`[kaatchat] renderer gone: ${d.reason} (exit ${d.exitCode})`));
+  wc.on('render-process-gone', (_e, d) => {
+    console.error(`[kaatchat] renderer gone: ${d.reason} (exit ${d.exitCode})`);
+    resetPage();
+  });
   app.on('child-process-gone', (_e, d) => console.error(`[kaatchat] ${d.type} process gone: ${d.reason} (exit ${d.exitCode})`));
   wc.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) void shell.openExternal(url);
@@ -352,7 +483,16 @@ function createWindow() {
   });
   wc.on('will-attach-webview', (e) => e.preventDefault());
 
+  wc.session.removeAllListeners('will-download');
   wc.session.on('will-download', (_event, item) => {
+    const saving = savings.get(item.getURL());
+    if (saving) {
+      savings.delete(item.getURL());
+      saving.started();
+      item.setSavePath(saving.file);
+      item.once('done', (_e, state) => saving.done(state === 'completed'));
+      return;
+    }
     const target = dialog.showSaveDialogSync(mainWindow, {
       title: 'Save video',
       defaultPath: path.join(app.getPath('videos'), item.getFilename()),
@@ -373,6 +513,7 @@ function createWindow() {
 
   void mainWindow.loadURL(`${APP_ORIGIN}/index.html`);
   mainWindow.on('closed', () => {
+    resetPage();
     mainWindow = null;
   });
 }
@@ -419,7 +560,7 @@ function buildMenu() {
               title: 'Kaatchat',
               message: `Kaatchat ${VERSION}`,
               detail:
-                'A local-first, AI-native video editor.\n\nYour footage is processed on this computer and never uploaded. AI providers, when you enable them, receive only your request, timings and transcript text.\n\nMPL-2.0 · Asif Khan. Built on Mediabunny (MPL-2.0) and Electron; with thanks to the WolfCut project.',
+                'A local-first, AI-native video editor.\n\nYour footage is processed on this computer and never uploaded. AI providers, when you enable them, receive only your requests, timings, titles, file names and transcript text. A connected Claude sees still frames only if you allow it.\n\nMPL-2.0 · Asif Khan. Built on Mediabunny (MPL-2.0) and Electron; with thanks to the WolfCut project.',
               buttons: ['Close'],
             }),
         },
@@ -437,12 +578,19 @@ app.whenReady().then(() => {
   protocol.handle(APP_SCHEME, (request) => {
     const url = new URL(request.url);
     if (url.host !== 'app') return new Response('Not found', { status: 404 });
+    if (url.pathname.startsWith('/_import/')) {
+      const key = url.pathname.slice('/_import/'.length);
+      const f = imports.get(key);
+      imports.delete(key);
+      return f ? net.fetch(pathToFileURL(f.file).toString()) : new Response('Not found', { status: 404 });
+    }
     return net.fetch(pathToFileURL(resolveInsideRoot(ROOT, url.pathname)).toString());
   });
 
   registerIpc();
   buildMenu();
   createWindow();
+  void startConnect();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

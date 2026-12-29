@@ -3,8 +3,9 @@
 // display (xvfb-run on Linux CI).
 
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -169,4 +170,135 @@ test('updates: Settings shows the version, and the check reads the published rel
     // Only a packaged Windows build installs by itself; elsewhere "install" opens the release page.
     if (r.status === 'available') expect(r.canInstall).toBe(false);
   }
+});
+
+test.describe('Claude connection', () => {
+  type Reply = { result?: { isError?: boolean; tools?: { name: string }[]; content?: { type: string; text?: string; data?: string; mimeType?: string }[] }; error?: { message: string } };
+  let ask: (method: string, params?: unknown) => Promise<Reply>;
+  let stop = () => {};
+  const text = (r: Reply) => r.result?.content?.[0]?.text ?? '';
+  const tool = async (name: string, args: Record<string, unknown> = {}) => {
+    const r = await ask('tools/call', { name, arguments: args });
+    expect(r.result?.isError, text(r)).toBeFalsy();
+    return JSON.parse(text(r));
+  };
+  const settings = () => page.getByRole('region', { name: 'Connect Claude' });
+  const box = (name: string) => settings().getByRole('checkbox', { name });
+  let dir: string;
+
+  test.beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'kc-connect-'));
+  });
+  test.afterAll(async () => {
+    stop();
+    // Leave this profile as it was found: off.
+    await page.evaluate(() => window.kaatchat!.connect!.set(false, false));
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('is off until turned on, and then needs no network port', async () => {
+    await page.evaluate(() => (location.hash = '#/settings'));
+    await expect(box('Let Claude connect')).not.toBeChecked();
+    await expect(settings().getByText('claude mcp add')).toHaveCount(0);
+    await box('Let Claude connect').check();
+    await expect(settings().getByText(/claude mcp add/)).toBeVisible();
+    const s = await page.evaluate(() => window.kaatchat!.connect!.status());
+    expect(s).toMatchObject({ enabled: true, running: true, frames: false, error: '' });
+    // Start the bridge exactly as the setup text for Claude's desktop app says.
+    const { command, args, env } = (JSON.parse(s.setup.desktopJson) as { mcpServers: { kaatchat: { command: string; args: string[]; env: Record<string, string> } } }).mcpServers.kaatchat;
+    const token = (JSON.parse(readFileSync(args[1], 'utf8')) as { token: string }).token;
+    expect(token).toHaveLength(64);
+    expect(JSON.stringify(s)).not.toContain(token);
+    const p = spawn(command, args, { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'inherit'] });
+    p.stdout.setEncoding('utf8');
+    stop = () => p.kill();
+    const waiting = new Map<number, (r: Reply) => void>();
+    let buf = '';
+    p.stdout.on('data', (d: string) => {
+      buf += d;
+      for (let nl; (nl = buf.indexOf('\n')) >= 0; buf = buf.slice(nl + 1)) {
+        const m = JSON.parse(buf.slice(0, nl)) as Reply & { id: number };
+        waiting.get(m.id)?.(m);
+      }
+    });
+    let n = 0;
+    ask = (method, params) =>
+      new Promise((r) => {
+        waiting.set(++n, r);
+        p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: n, method, params }) + '\n');
+      });
+    expect((await ask('initialize', { protocolVersion: '2025-06-18' })).error).toBeUndefined();
+    const names = (await ask('tools/list')).result!.tools!.map((t) => t.name);
+    expect(names).toEqual(expect.arrayContaining(['get_project', 'edit', 'export_video']));
+  });
+
+  test('Claude creates a project, imports, edits, looks and exports, and the person sees it', async () => {
+    const srt = join(dir, 'talk.srt');
+    writeFileSync(srt, '1\n00:00:01,000 --> 00:00:03,000\nWelcome to the show.\n\n2\n00:00:04,000 --> 00:00:06,000\nLet us begin.\n');
+    const made = await tool('create_project', { name: 'Made by Claude' });
+    await expect(page.getByLabel('Project name')).toHaveValue('Made by Claude');
+
+    const imported = await tool('import_media', { paths: [join(FIXTURES, 'talk.mp4'), join(FIXTURES, 'missing.mp4')] });
+    expect(imported.imported).toHaveLength(1);
+    expect(imported.problems.join()).toMatch(/no file at/);
+    const { assetId } = imported.imported[0];
+    expect((await tool('import_subtitles', { assetId, path: srt })).sentences).toBe(2);
+    expect((await tool('get_transcript')).transcript).toEqual([[1, 3, 'Welcome to the show.'], [4, 6, 'Let us begin.']]);
+
+    const edit = await tool('edit', { summary: 'Tighten and title', commands: [{ type: 'remove_ranges', ranges: [{ start: 6, end: 9 }] }, { type: 'add_text', text: 'Hello from Claude', start: 1, duration: 2 }] });
+    expect(edit.changed).toBe(true);
+    await expect(page.getByText('Claude: Tighten and title')).toBeVisible();
+    const now = await tool('get_project');
+    expect(now.projectId).toBe(made.projectId);
+    expect(now.layers[0].text).toBe('Hello from Claude');
+    expect(now.project.duration).toBeGreaterThan(6.5);
+    expect(now.project.duration).toBeLessThan(7.5);
+
+    // No picture until the person allows it.
+    expect(text(await ask('tools/call', { name: 'view_frames', arguments: { times: [2] } }))).toMatch(/not allowed still frames/);
+    await page.evaluate(() => window.kaatchat!.connect!.set(true, true));
+    const seen = await ask('tools/call', { name: 'view_frames', arguments: { times: [2] } });
+    const image = seen.result!.content!.find((c) => c.type === 'image')!;
+    expect(image.mimeType).toBe('image/jpeg');
+    const jpg = Buffer.from(image.data!, 'base64');
+    expect([...jpg.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+    writeFileSync(test.info().outputPath('claude-sees.jpg'), jpg);
+
+    // Exports go to one folder, with no dialog. Point it at a temporary one for the test.
+    await app.evaluate(({ app: a }, d) => a.setPath('videos', d), dir);
+    const { jobId } = await tool('export_video', { size: 'project', format: 'mp4' });
+    let job: { state: string; file?: string; error?: string } = { state: 'queued' };
+    for (let i = 0; i < 8 && /queued|running/.test(job.state); i++) job = (await tool('check_job', { jobIds: [jobId], waitSeconds: 20 })).jobs[0];
+    expect(job.error).toBeUndefined();
+    expect(job.state).toBe('done');
+    expect(dirname(job.file!)).toBe(join(dir, 'Kaatchat'));
+    const info = probe(job.file!);
+    expect(info.video).toMatch(/^h264/);
+    expect(info.duration).toBeGreaterThan(6.5);
+    expect(info.duration).toBeLessThan(7.5);
+
+    expect((await tool('undo')).undid).toBe('Tighten and title');
+  });
+
+  test('cannot reach files outside its limits, and the page cannot open files by itself', async () => {
+    const r = await ask('tools/call', { name: 'import_media', arguments: { paths: ['/etc/passwd', 'talk.mp4'] } });
+    expect(r.result!.isError).toBe(true);
+    expect(text(r)).toMatch(/not a video.*full path/s);
+    const err = await page.evaluate((p) => window.kaatchat!.connect!.open('made-up', p).then(() => 'opened', (e: Error) => e.message), join(FIXTURES, 'talk.mp4'));
+    expect(err).toMatch(/not part of the request/);
+  });
+
+  test('still answers after the page reloads', async () => {
+    await page.reload();
+    expect((await tool('list_projects')).projects.map((p: { name: string }) => p.name)).toContain('Made by Claude');
+    // The project has to be read again before it is changed; this page has not read any.
+    expect(text(await ask('tools/call', { name: 'edit', arguments: { summary: 'x', commands: [{ type: 'set_aspect', aspect: '1:1' }] } }))).toMatch(/No project is open|Read the project/);
+  });
+
+  test('turning it off ends it at once', async () => {
+    await page.evaluate(() => (location.hash = '#/settings'));
+    await box('Let Claude connect').uncheck();
+    await expect(settings().getByText(/claude mcp add/)).toHaveCount(0);
+    expect(text(await ask('tools/call', { name: 'get_project', arguments: {} }))).toMatch(/turned off in Kaatchat/);
+  });
 });

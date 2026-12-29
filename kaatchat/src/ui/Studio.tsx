@@ -7,6 +7,7 @@ import { AIError, type Moment } from '../ai/types';
 import { PROVIDERS } from '../ai/providers';
 import type { EditPlan, Command } from '../engine/commands/schema';
 import type { PlanPreview } from '../engine/commands/execute';
+import type { AskTurn } from '../ai/types';
 import { Icon, fmtTime, toast } from './bits';
 import { t, type StringKey } from '../i18n';
 import { Inspector } from './Inspector';
@@ -160,6 +161,18 @@ const describe = (c: Command): string => {
       return c.enabled ? `Duck music ${c.duckDb} dB under speech` : 'Turn off ducking';
     case 'reduce_noise':
       return c.strength > 0 ? `${c.mode === 'voice' ? 'Isolate the voice (AI)' : 'Reduce background noise'} (${Math.round(c.strength * 100)}%)` : 'Turn off noise reduction';
+    case 'add_clip':
+      return c.toIndex === undefined ? 'Add a clip from your media' : `Add a clip from your media at position ${c.toIndex + 1}`;
+    case 'edit_layer':
+      return c.text === undefined ? 'Change a title or graphic' : `Change a title to “${c.text.slice(0, 40)}”`;
+    case 'delete_layer':
+      return 'Remove a title or graphic';
+    case 'add_music':
+      return `Add music at ${fmtTime(c.start)}`;
+    case 'edit_music':
+      return c.gainDb === undefined ? 'Change the music' : `Set the music to ${c.gainDb} dB`;
+    case 'delete_music':
+      return 'Remove music';
   }
 };
 
@@ -170,7 +183,7 @@ function Ask({ session, ask, time }: Props) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<{ request: string; plan: EditPlan; preview: PlanPreview; via: string } | null>(null);
+  const [pending, setPending] = useState<{ request: string; plan: EditPlan; preview: PlanPreview; via: string; note?: string } | null>(null);
   const acRef = useRef<AbortController | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
@@ -183,9 +196,20 @@ function Ask({ session, ask, time }: Props) {
     };
   }, []);
 
+  /** Earlier requests, with what became of each as of now. */
+  const earlier = (): AskTurn[] => {
+    const kept = new Set(store.history.map((h) => h.id));
+    return session.asks.map(({ entryId, ...a }) => (entryId && !kept.has(entryId) ? { ...a, outcome: 'undone' } : a));
+  };
+  const remember = (request: string, summary: string) => {
+    session.asks = [...session.asks, { request, summary, outcome: 'not applied' as const }].slice(-20);
+  };
+
   const apply = (plan: EditPlan, request: string) => {
     try {
       const p = store.applyPlan(plan, request.length > 48 ? request.slice(0, 46) + '…' : request, 'ai');
+      const done = session.asks[session.asks.length - 1];
+      if (done?.request === request) session.asks = [...session.asks.slice(0, -1), { ...done, outcome: 'applied', entryId: store.history[store.history.length - 1]?.id }];
       setPending(null);
       toast(p.steps.flatMap((s) => s.notes).slice(0, 3).join(' · ') || 'Applied', 'info', { label: 'Undo', run: () => store.undo() });
     } catch (e) {
@@ -203,14 +227,15 @@ function Ask({ session, ask, time }: Props) {
     setError(null);
     setPending(null);
     try {
-      const out = await requestPlan(getActiveProvider(), store.doc, store.index, r, time, ac.signal);
+      const out = await requestPlan(getActiveProvider(), store.doc, store.index, r, time, ac.signal, earlier());
+      remember(r, out.plan.summary);
       if (out.plan.commands.length === 0) {
         setError(out.plan.summary || 'The assistant proposed no changes.');
         return;
       }
       const preview = store.preview(out.plan);
       if (preview.ok && !preview.unchanged && isSimple(out.plan)) apply(out.plan, r);
-      else setPending({ request: r, plan: out.plan, preview, via: out.via === 'rules' ? 'Built-in commands' : `${info.name} · ${ai.providers[ai.active].model}${out.repaired ? ' (repaired once)' : ''}` });
+      else setPending({ request: r, plan: out.plan, preview, via: out.via === 'rules' ? 'Built-in commands' : `${info.name} · ${ai.providers[ai.active].model}${out.repaired ? ' (repaired once)' : ''}`, note: out.note });
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') setError('Cancelled. Nothing was changed.');
       else if (e instanceof AIError) setError(e.message);
@@ -325,7 +350,7 @@ function PlanCard({
   onRegenerate,
   onModify,
 }: {
-  pending: { request: string; plan: EditPlan; preview: PlanPreview; via: string };
+  pending: { request: string; plan: EditPlan; preview: PlanPreview; via: string; note?: string };
   onApply(): void;
   onCancel(): void;
   onRegenerate(): void;
@@ -367,6 +392,7 @@ function PlanCard({
       </div>
       <p className="faint tiny">Planned by {pending.via}. Measured by Kaatchat on this device. One undo reverts all of it.</p>
       {!preview.ok && <p className="note err">This plan cannot be applied as proposed, so nothing will change.</p>}
+      {pending.note && <p className="note warn">{pending.note}</p>}
       {preview.unchanged && <p className="note warn">This would not change anything in your edit, so there is nothing to apply.</p>}
       <div className="row" style={{ flexWrap: 'wrap' }}>
         <button className="btn primary" onClick={onApply} disabled={!preview.ok || preview.unchanged}>
@@ -408,7 +434,7 @@ function Find({ session, onSeek, onPlay }: Props) {
     setError(null);
     try {
       const out = await searchFootage(getActiveProvider(), store.doc, store.index, q.trim(), ac.signal);
-      setRes({ moments: out.moments, via: out.via === 'keyword' ? 'Keyword search on this device (matches words, not meaning)' : `${PROVIDERS[ai.active].name}` });
+      setRes({ moments: out.moments, via: out.via === 'keyword' ? 'Keyword search on this device (matches words, not meaning)' : `${PROVIDERS[ai.active].name}${out.note ? `. ${out.note}` : ''}` });
       setPicked(new Set(out.moments.map((_, i) => i)));
     } catch (e) {
       setRes(null);

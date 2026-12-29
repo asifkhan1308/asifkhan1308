@@ -24,6 +24,20 @@ contextBridge.exposeInMainWorld('kaatchat', {
       body: req.body == null ? undefined : String(req.body),
     }),
   aiCancel: (id) => ipcRenderer.invoke('kaatchat:ai-cancel', String(id)),
+  connect: {
+    status: () => ipcRenderer.invoke('kaatchat:connect-status'),
+    set: (enabled, frames) => ipcRenderer.invoke('kaatchat:connect-set', enabled === true, frames === true),
+    copy: (which) => ipcRenderer.invoke('kaatchat:connect-copy', String(which)),
+    ready: (tools) => ipcRenderer.invoke('kaatchat:connect-ready', tools),
+    onCall: (cb) => {
+      const listener = (_e, call) => cb(call);
+      ipcRenderer.on('kaatchat:connect-call', listener);
+      return () => ipcRenderer.removeListener('kaatchat:connect-call', listener);
+    },
+    reply: (id, result) => ipcRenderer.invoke('kaatchat:connect-reply', String(id), result),
+    open: (id, path) => ipcRenderer.invoke('kaatchat:connect-open', String(id), String(path)),
+    save: (url, name) => ipcRenderer.invoke('kaatchat:connect-save', String(url), String(name)),
+  },
   updates: {
     check: () => ipcRenderer.invoke('kaatchat:update-check'),
     install: () => ipcRenderer.invoke('kaatchat:update-install'),

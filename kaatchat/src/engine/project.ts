@@ -1,5 +1,5 @@
-import type { AspectId, Clip, EditView, ProjectDoc, Sequence } from './types';
-import { DEFAULT_MIX } from './types';
+import type { AspectId, AudioClip, Clip, EditView, MediaAsset, ProjectDoc, Sequence } from './types';
+import { DEFAULT_MIX, nearestAspect, shapeDiffers } from './types';
 import { uid } from './id';
 import { clampProjectOverlays } from './timeline';
 
@@ -44,6 +44,24 @@ export function fromView(p: ProjectDoc, v: EditView): ProjectDoc {
     brand,
     sequences: p.sequences.map((s) => (s.id === id ? { ...seq, id } : s)),
   };
+}
+
+/** A music-track item for an audio asset, at the app's usual starting settings. */
+export function musicItem(asset: MediaAsset, id: string): AudioClip {
+  return { id, assetId: asset.id, start: 0, in: 0, out: asset.duration, gainDb: -6, fadeIn: 0.5, fadeOut: 1, duck: true };
+}
+
+/**
+ * Puts a picture on the timeline at `index` (the end by default). The first
+ * picture on an empty timeline sets the canvas shape (a vertical phone clip
+ * makes a 9:16 edit). Later clips of another shape are letterboxed rather than
+ * cropped; reframe or switch them to fill when wanted.
+ */
+export function insertClip(d: EditView, asset: MediaAsset, id: string, range: { in: number; out: number } = { in: 0, out: asset.duration }, index = d.clips.length): EditView {
+  const aspect = d.clips.length === 0 ? (nearestAspect(asset.width, asset.height) ?? d.aspect) : d.aspect;
+  const fit = shapeDiffers(asset.width, asset.height, aspect) ? 'fit' : 'fill';
+  const clip: Clip = { id, assetId: asset.id, in: range.in, out: range.out, gainDb: 0, focusX: 0.5, focusY: 0.5, fit };
+  return { ...d, aspect, clips: [...d.clips.slice(0, index), clip, ...d.clips.slice(index)] };
 }
 
 /** Accept a stored or imported project (v2 or v3), rejecting anything malformed. */

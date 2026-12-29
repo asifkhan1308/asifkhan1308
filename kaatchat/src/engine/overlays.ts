@@ -11,6 +11,9 @@ const POS: Record<TextPosition, { x: number; y: number; align: Overlay['align'] 
   'lower-third': { x: 0.3, y: 0.8, align: 'left' },
 };
 
+/** Where a named position puts a layer. */
+export const placeAt = (position: TextPosition) => POS[position];
+
 export function textOverlay(
   id: string,
   text: string,

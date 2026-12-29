@@ -18,6 +18,17 @@ export const AnimationSchema = z.enum(['none', 'fade', 'slide-up', 'slide-left',
 export const LookSchema = z.enum(['none', 'clean', 'cinematic', 'punchy', 'warm', 'cool', 'bw', 'vintage', 'product']);
 export const TransitionSchema = z.enum(['cut', 'dissolve', 'fade', 'slide', 'zoom', 'blur', 'whip']);
 
+export const PositionSchema = z.enum(['top', 'center', 'bottom', 'lower-third']);
+
+const musicFields = {
+  in: seconds.optional(),
+  out: seconds.optional(),
+  gainDb: z.number().min(-40).max(24).optional(),
+  fadeIn: z.number().min(0).max(30).optional(),
+  fadeOut: z.number().min(0).max(30).optional(),
+  duck: z.boolean().optional(),
+};
+
 export const CommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('split_clip'), at: seconds }).strict(),
   z.object({ type: z.literal('trim_clip'), clipId: id, in: seconds.optional(), out: seconds.optional() }).strict(),
@@ -57,7 +68,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
       text: z.string().min(1).max(200),
       start: seconds.default(0),
       duration: z.number().min(0.3).max(600).default(3),
-      position: z.enum(['top', 'center', 'bottom', 'lower-third']).default('center'),
+      position: PositionSchema.default('center'),
       animation: AnimationSchema.default('fade'),
     })
     .strict(),
@@ -72,6 +83,24 @@ export const CommandSchema = z.discriminatedUnion('type', [
     .strict(),
   z.object({ type: z.literal('duck_music'), enabled: z.boolean(), duckDb: z.number().min(-30).max(0).default(-12) }).strict(),
   z.object({ type: z.literal('reduce_noise'), strength: z.number().min(0).max(1).default(0.6), mode: z.enum(['steady', 'voice']).optional(), clipIds: z.array(id).max(500).optional() }).strict(),
+  z.object({ type: z.literal('add_clip'), assetId: id, in: seconds.optional(), out: seconds.optional(), toIndex: z.number().int().min(0).max(10000).optional() }).strict(),
+  z
+    .object({
+      type: z.literal('edit_layer'),
+      layerId: id,
+      text: z.string().min(1).max(200).optional(),
+      start: seconds.optional(),
+      duration: z.number().min(0.3).max(60 * 60 * 12).optional(),
+      position: PositionSchema.optional(),
+      animation: AnimationSchema.optional(),
+      size: z.number().min(0.01).max(0.5).optional(),
+      color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color must look like #RRGGBB').optional(),
+    })
+    .strict(),
+  z.object({ type: z.literal('delete_layer'), layerId: id }).strict(),
+  z.object({ type: z.literal('add_music'), assetId: id, start: seconds.default(0), ...musicFields }).strict(),
+  z.object({ type: z.literal('edit_music'), musicId: id, start: seconds.optional(), ...musicFields }).strict(),
+  z.object({ type: z.literal('delete_music'), musicId: id }).strict(),
 ]);
 
 export type Command = z.infer<typeof CommandSchema>;
@@ -125,6 +154,15 @@ export const COMMAND_DOCS: Record<CommandType, string> = {
   duck_music: '{"type":"duck_music","enabled":true,"duckDb":-12} — lower music while someone is speaking',
   reduce_noise:
     '{"type":"reduce_noise","strength":0.6,"mode"?:"steady"|"voice","clipIds"?:["…"]} — clean up voice clips; 0 turns it off, 1 is strongest. mode "steady" (default): hiss, hum, fans, room tone. mode "voice": AI voice isolation for noise that comes and goes (traffic, keyboard, wind, crowd, background music)',
+  add_clip:
+    '{"type":"add_clip","assetId":"…","in"?:<source s>,"out"?:<source s>,"toIndex"?:<0-based>} — put a video or image from the media bin on the timeline (at the end unless toIndex is given)',
+  edit_layer:
+    '{"type":"edit_layer","layerId":"…","text"?:"…","start"?:<timeline s>,"duration"?:<s>,"position"?:"top"|"center"|"bottom"|"lower-third","animation"?:…,"size"?:<fraction of the frame, title about 0.075>,"color"?:"#RRGGBB"} — change a title or graphic that is already there',
+  delete_layer: '{"type":"delete_layer","layerId":"…"} — remove a title or graphic',
+  add_music:
+    '{"type":"add_music","assetId":"…","start":<timeline s>,"in"?:<source s>,"out"?:<source s>,"gainDb"?:-6,"fadeIn"?:0.5,"fadeOut"?:1,"duck"?:true} — put an audio file from the media bin on the music track',
+  edit_music: '{"type":"edit_music","musicId":"…","start"?:s,"in"?:s,"out"?:s,"gainDb"?:<-40..24>,"fadeIn"?:s,"fadeOut"?:s,"duck"?:true|false} — change the volume, timing or fades of one music item',
+  delete_music: '{"type":"delete_music","musicId":"…"} — remove a music item',
 };
 
 export interface ValidationResult {

@@ -25,7 +25,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     defaultModel: 'llama3.2',
     capabilities: ['text', 'edit-plan', 'footage-search', 'metadata'],
     privacy:
-      'Uses a model running on this computer: Ollama, LM Studio, llama.cpp, Jan, vLLM or any OpenAI-compatible server. Transcript text and clip timings go only to that server; nothing goes to the internet, and no key or account is needed.',
+      'Uses a model running on this computer: Ollama, LM Studio, llama.cpp, Jan, vLLM or any OpenAI-compatible server. Your requests, transcript text, titles, file names and clip timings go only to that server; nothing goes to the internet, and no key or account is needed.',
   },
   openai: {
     id: 'openai',
@@ -35,7 +35,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     defaultModel: 'gpt-5-mini',
     capabilities: ['text', 'edit-plan', 'footage-search', 'metadata'],
     privacy:
-      'Your request, clip timings, loudness readings and transcript text are sent to OpenAI. Video and audio files are never sent.',
+      'Your requests, file names, clip timings, titles, loudness readings and transcript text are sent to OpenAI. Video and audio files are never sent.',
     keyHelp: 'Create a key at platform.openai.com → API keys. A ChatGPT subscription does not include API access.',
   },
   gemini: {
@@ -46,7 +46,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     defaultModel: 'gemini-2.5-flash',
     capabilities: ['text', 'edit-plan', 'footage-search', 'metadata'],
     privacy:
-      'Your request, clip timings, loudness readings and transcript text are sent to Google. Video and audio files are never sent.',
+      'Your requests, file names, clip timings, titles, loudness readings and transcript text are sent to Google. Video and audio files are never sent.',
     keyHelp: 'Create a key in Google AI Studio. A Gemini app subscription does not include API access.',
   },
   claude: {
@@ -57,7 +57,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     defaultModel: 'claude-opus-5-5',
     capabilities: ['text', 'edit-plan', 'footage-search', 'metadata'],
     privacy:
-      'Your request, clip timings, loudness readings and transcript text are sent to Anthropic. Video and audio files are never sent.',
+      'Your requests, file names, clip timings, titles, loudness readings and transcript text are sent to Anthropic. Video and audio files are never sent.',
     keyHelp: 'Create a key in the Claude Console (platform.claude.com). A Claude.ai subscription does not include API access.',
   },
 };

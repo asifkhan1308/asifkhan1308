@@ -4,6 +4,7 @@ import { useAISettings, setAISettings } from '../app/aiState';
 import { PROVIDERS, createProvider, detectLocalServers, type FoundServer } from '../ai/providers';
 import { keyStore } from '../ai/keys';
 import { ConnectAI } from './ConnectAI';
+import { ConnectSection } from './ConnectClaude';
 import type { LocalApi, ProviderId, ProviderSettings } from '../ai/types';
 import { AIError } from '../ai/types';
 import { usePrefs, setPrefs } from '../app/prefs';
@@ -58,6 +59,8 @@ export function Settings() {
             ))}
           </div>
         </section>
+
+        <ConnectSection />
 
         <UpdatesSection />
 

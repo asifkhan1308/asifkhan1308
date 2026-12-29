@@ -23,10 +23,23 @@ These findings come from the shipped v0.1 installer's `main.js` and `preload.js`
 
 ## AI output
 
-- Models can only return JSON. It is parsed by a bounded extractor and validated against a strict zod schema: a discriminated union of 17 commands, `.strict()` objects (unknown fields are rejected), bounded numbers, and at most 40 commands.
+- Models can only return JSON. It is parsed by a bounded extractor and validated against a strict zod schema: a discriminated union of 34 commands, `.strict()` objects (unknown fields are rejected), bounded numbers, and at most 40 commands.
 - Execution is a pure function over the document. There is no `eval`, no dynamic code and no shell; ESLint enforces `no-eval`, `no-implied-eval` and `no-new-func`.
 - A plan is dry-run before it is shown, it applies atomically (all or nothing), and it can never empty the timeline.
 - Search results from a model are validated too, and their times are clamped to the edit.
+
+## Claude connection (desktop)
+
+Lets Claude Code, the Claude desktop app or another MCP client on the same computer drive the open editor. The code is `desktop/connect.cjs`, `desktop/connect-bridge.cjs` and `src/connect/`.
+
+- **Off by default.** While it is off, nothing listens. Turning it off drops running calls and throws the token away; turning it on makes a new one.
+- **No network port.** The app listens on a Unix socket (mode 600) or a Windows named pipe, so web pages and other computers have nothing to reach. Every call also carries a random 256-bit token, compared in constant time and kept in `userData/connect.json` (mode 600). The setup text never contains it.
+- **What this does not stop:** another program already running as you could read that file, as it could read your videos themselves.
+- **Same rules as the Ask box.** Edits are the typed commands above: validated, dry-run, all or nothing, one undo step, shown as they happen. There is no tool to delete a project, change settings, read keys or run code. Claude's undo leaves the person's own steps alone, and an edit is refused if the person has moved to a project or sequence Claude has not read.
+- **Files in:** only media and subtitle files, by full path, and only paths named in the call being answered; the page cannot open other files by itself.
+- **Files out:** exports go to the `Kaatchat` folder in Videos, with known extensions only, and never replace a file.
+- **What leaves the computer:** what Claude reads goes to Anthropic (or the AI app's own provider). That is text only, unless "Let Claude see still frames of my footage" is also on.
+- **Text in footage is not trusted.** A transcript or title could try to instruct Claude. The bridge tells it that such text is footage, and the limits above bound what a misled Claude could do here. Other tools the person has given Claude are outside Kaatchat's control.
 
 ## Web
 

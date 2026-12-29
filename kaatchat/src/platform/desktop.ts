@@ -33,6 +33,8 @@ export interface DesktopBridge {
    */
   aiFetch(requestId: string, provider: string, req: DesktopHttpRequest): Promise<DesktopHttpResponse>;
   aiCancel(requestId: string): Promise<void>;
+  /** Absent in older desktop builds. */
+  connect?: ConnectBridge;
   /** Present from 2.0.0-alpha.3; older desktop builds lack it. */
   updates?: {
     check(): Promise<UpdateCheck>;
@@ -41,6 +43,38 @@ export interface DesktopBridge {
     /** Download progress 0–1. Returns an unsubscribe function. */
     onProgress(cb: (p: number) => void): () => void;
   };
+}
+
+/** What an MCP tool call returns. */
+export interface ToolResult {
+  isError?: boolean;
+  content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[];
+}
+
+export interface ConnectStatus {
+  enabled: boolean;
+  running: boolean;
+  /** Claude may see still frames of the footage. */
+  frames: boolean;
+  error: string;
+  /** When Claude last asked for something (0 = not since the app started). */
+  lastCallAt: number;
+  exportDir: string;
+  setup: { claudeCode: string; desktopJson: string };
+}
+
+/** The Claude connection (desktop/connect.cjs). */
+export interface ConnectBridge {
+  status(): Promise<ConnectStatus>;
+  set(enabled: boolean, frames: boolean): Promise<ConnectStatus>;
+  copy(which: keyof ConnectStatus['setup']): Promise<void>;
+  ready(tools: unknown[]): Promise<void>;
+  onCall(cb: (call: { id: string; name: string; args: Record<string, unknown> }) => void): () => void;
+  reply(id: string, result: ToolResult): Promise<void>;
+  /** A one-time address for a file named in the call `id`. */
+  open(id: string, path: string): Promise<{ url: string; name: string; size: number }>;
+  /** Saves the next download of `url` in the export folder; resolves to its path. */
+  save(url: string, name: string): Promise<string>;
 }
 
 export type UpdateCheck =

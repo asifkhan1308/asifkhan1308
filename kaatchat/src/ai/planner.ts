@@ -9,7 +9,7 @@ import type { EditView, ProjectIndex } from '../engine/types';
 import { COMMAND_DOCS, extractJson, validatePlan, type EditPlan, type CommandInput } from '../engine/commands/schema';
 import { clipLength, clipStarts, sequenceDuration } from '../engine/timeline';
 import { rangeLevelDb } from '../engine/dsp';
-import { AIError, type AIProvider, type FootageContext, type Moment } from './types';
+import { AIError, type AIProvider, type AskTurn, type FootageContext, type Moment } from './types';
 import { candidateMoments, loudestSentences, topicUnitSet, type Candidate } from '../engine/repurpose';
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -18,6 +18,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 export function buildContext(doc: EditView, index: ProjectIndex, playhead: number): FootageContext {
   const starts = clipStarts(doc.clips);
   const transcript: FootageContext['transcript'] = [];
+  const used = new Set([...doc.clips.map((c) => c.assetId), ...doc.audio.map((a) => a.assetId), ...doc.overlays.map((o) => o.assetId)]);
   doc.clips.forEach((c, i) => {
     const tr = index[c.assetId]?.transcript;
     if (!tr) return;
@@ -41,21 +42,76 @@ export function buildContext(doc: EditView, index: ProjectIndex, playhead: numbe
         sourceOut: r2(c.out),
         media: doc.assets[c.assetId]?.name ?? 'unknown',
         levelDb: audio ? r2(rangeLevelDb(audio, c.in, c.out)) : null,
+        ...(c.gainDb ? { gainDb: c.gainDb } : {}),
+        ...((c.scale ?? 1) !== 1 ? { zoom: r2(c.scale!) } : {}),
+        ...(c.transition ? { transitionIn: c.transition.kind } : {}),
+        ...(c.denoise ? { noiseReduction: c.denoise } : {}),
       };
     }),
+    layers: doc.overlays.map((o) => ({
+      id: o.id,
+      kind: o.kind,
+      ...(o.text ? { text: o.text } : {}),
+      name: o.name,
+      start: r2(o.start),
+      end: r2(o.start + o.duration),
+      ...(o.role && o.role !== 'user' ? { role: o.role } : {}),
+    })),
+    music: doc.audio.map((a) => ({
+      id: a.id,
+      assetId: a.assetId,
+      media: doc.assets[a.assetId]?.name ?? 'unknown',
+      start: r2(a.start),
+      end: r2(a.start + a.out - a.in),
+      gainDb: a.gainDb,
+      duck: a.duck,
+    })),
+    mediaBin: Object.values(doc.assets).map((a) => ({
+      assetId: a.id,
+      name: a.name,
+      kind: a.kind,
+      duration: r2(a.duration),
+      ...(a.kind === 'audio' ? {} : { width: a.width, height: a.height }),
+      onTimeline: used.has(a.id),
+      ...(a.storage === 'missing' ? { missing: true as const } : {}),
+    })),
+    captions: { enabled: doc.captions.enabled, style: doc.captions.style },
     transcript,
     playhead: r2(playhead),
   };
 }
 
-/** Keep prompts bounded: long transcripts are summarised by truncation with a note. */
-function contextJson(ctx: FootageContext, maxChars = 60000): string {
-  let s = JSON.stringify(ctx);
-  if (s.length <= maxChars) return s;
-  const keep = { ...ctx, transcript: ctx.transcript.slice() };
-  while (JSON.stringify(keep).length > maxChars && keep.transcript.length > 0) keep.transcript.pop();
-  s = JSON.stringify({ ...keep, note: `Transcript truncated to the first ${keep.transcript.length} of ${ctx.transcript.length} sentences.` });
-  return s;
+/** Earlier requests sent along with a new one. */
+const MAX_TURNS = 8;
+
+/** Characters of context per request. Cloud models read hours of talk; local ones have small windows. */
+export const promptBudget = (provider: AIProvider) => (provider.info.network === 'internet' ? 240_000 : 60_000);
+
+/**
+ * The transcript as one `[start,end,"text"]` line per sentence, up to `maxChars`.
+ * What does not fit is named in the text and in `note`, never dropped silently.
+ */
+export function transcriptText(ctx: FootageContext, maxChars: number): { text: string; note?: string } {
+  const lines: string[] = [];
+  let size = 0;
+  for (const s of ctx.transcript) {
+    const line = JSON.stringify([s.start, s.end, s.text]);
+    if (size + line.length + 1 > maxChars) break;
+    lines.push(line);
+    size += line.length + 1;
+  }
+  const cut = lines.length < ctx.transcript.length;
+  const until = cut ? (ctx.transcript[lines.length - 1]?.end ?? 0) : 0;
+  const m = Math.floor(until / 60);
+  const note = cut ? `This recording is too long to send whole, so the AI read the transcript only up to ${m}:${String(Math.floor(until % 60)).padStart(2, '0')}.` : undefined;
+  return { text: `Transcript, one [start,end,"text"] per sentence in timeline seconds:\n${lines.join('\n')}${note ? `\n(Cut here: ${note})` : ''}`, note };
+}
+
+function contextJson(ctx: FootageContext, maxChars: number): { json: string; note?: string } {
+  const head = JSON.stringify({ ...ctx, transcript: undefined });
+  if (!ctx.transcript.length) return { json: head };
+  const t = transcriptText(ctx, Math.max(4000, maxChars - head.length));
+  return { json: `${head}\n${t.text}`, note: t.note };
 }
 
 export const PLAN_SYSTEM = `You are the planning assistant inside Kaatchat, a video editor.
@@ -71,7 +127,8 @@ ${Object.values(COMMAND_DOCS)
 
 Rules:
 - TIMELINE seconds are positions in the current edit; SOURCE seconds are positions inside one media file. Use the ones each command asks for.
-- Use only clip ids and asset ids that appear in the context.
+- Use only ids that appear in the context: clips, layers (titles and graphics), music and mediaBin.
+- Earlier requests from the same sitting may be listed. Read a follow-up ("a bit shorter", "undo the title") against them; the context already shows the edit as it is now.
 - Prefer measured operations (remove_silence, smart_cuts, match_levels, reframe, select_highlights) over guessing times.
 - To pick specific moments from the transcript, use keep_ranges with TIMELINE times from the transcript.
 - If the request needs something Kaatchat cannot do (e.g. generating images, music, B-roll), return "commands": [] and say so honestly in the summary.
@@ -81,6 +138,8 @@ export interface PlanOutcome {
   plan: EditPlan;
   via: 'rules' | 'model';
   repaired: boolean;
+  /** Set when the transcript was too long to send whole: what the model did not see. */
+  note?: string;
 }
 
 export async function requestPlan(
@@ -90,6 +149,7 @@ export async function requestPlan(
   request: string,
   playhead: number,
   signal?: AbortSignal,
+  earlier: readonly AskTurn[] = [],
 ): Promise<PlanOutcome> {
   if (provider.info.id === 'builtin') {
     const plan = rulePlan(request, doc, index, playhead);
@@ -102,10 +162,12 @@ export async function requestPlan(
   }
 
   const ctx = buildContext(doc, index, playhead);
-  const user = `Context:\n${contextJson(ctx)}\n\nRequest: ${request}`;
+  const { json, note } = contextJson(ctx, promptBudget(provider));
+  const said = earlier.length ? `\n\nEarlier requests, oldest first:\n${JSON.stringify(earlier.slice(-MAX_TURNS))}` : '';
+  const user = `Context:\n${json}${said}\n\nRequest: ${request}`;
   const reply = await provider.generateText({ system: PLAN_SYSTEM, user, json: true, signal });
   const first = parsePlanReply(reply);
-  if (first.plan) return { plan: first.plan, via: 'model', repaired: false };
+  if (first.plan) return { plan: first.plan, via: 'model', repaired: false, note };
 
   // One repair round: show the model exactly what failed validation.
   const retry = await provider.generateText({
@@ -115,7 +177,7 @@ export async function requestPlan(
     signal,
   });
   const second = parsePlanReply(retry);
-  if (second.plan) return { plan: second.plan, via: 'model', repaired: true };
+  if (second.plan) return { plan: second.plan, via: 'model', repaired: true, note };
   throw new AIError(`The model's plan did not pass validation, so nothing was changed. ${second.errors.slice(0, 3).join('; ')}`, 'bad-output');
 }
 
@@ -305,6 +367,8 @@ Use only times that appear in the transcript. Return at most 8 moments, best fir
 export interface SearchOutcome {
   moments: Moment[];
   via: 'keyword' | 'model';
+  /** Set when the transcript was too long to send whole. */
+  note?: string;
 }
 
 export async function searchFootage(
@@ -319,9 +383,10 @@ export async function searchFootage(
     throw new AIError('Nothing to search yet. Transcribe your footage first (Media → Transcribe).', 'bad-output');
   if (provider.info.id === 'builtin') return { moments: keywordSearch(ctx.transcript, query), via: 'keyword' };
 
+  const said = transcriptText(ctx, promptBudget(provider));
   const reply = await provider.generateText({
     system: SEARCH_SYSTEM,
-    user: `Transcript (timeline seconds):\n${JSON.stringify(ctx.transcript).slice(0, 80000)}\n\nFind: ${query}`,
+    user: `${said.text}\n\nFind: ${query}`,
     json: true,
     signal,
   });
@@ -336,7 +401,7 @@ export async function searchFootage(
   const moments = parsed.data.moments
     .map((m) => ({ ...m, start: Math.max(0, Math.min(m.start, dur)), end: Math.max(0, Math.min(m.end, dur)) }))
     .filter((m) => m.end - m.start >= 0.3);
-  return { moments, via: 'model' };
+  return { moments, via: 'model', note: said.note };
 }
 
 const STOP = new Set(
@@ -398,6 +463,8 @@ Clips must not overlap. Say plainly why each was chosen; do not call anything "v
 export interface ClipOutcome {
   clips: Candidate[];
   via: 'measured' | 'keyword' | 'model';
+  /** Set when the transcript was too long to send whole. */
+  note?: string;
 }
 
 export async function findClips(
@@ -416,9 +483,10 @@ export async function findClips(
   const ctx = buildContext(view, index, 0);
   if (ctx.transcript.length === 0)
     throw new AIError('Choosing clips with an AI provider needs a transcript. Transcribe first, or use Built-in (measured) selection.', 'bad-output');
+  const said = transcriptText(ctx, promptBudget(provider));
   const reply = await provider.generateText({
     system: CLIPS_SYSTEM,
-    user: `Transcript (timeline seconds):\n${JSON.stringify(ctx.transcript).slice(0, 90000)}\n\nFind ${opts.count} clips, each about ${opts.target} seconds (between ${Math.round(opts.target * 0.6)} and ${Math.round(opts.target * 1.5)}).${topic ? ` They should be about: ${topic}.` : ' Pick the strongest self-contained moments.'}`,
+    user: `${said.text}\n\nFind ${opts.count} clips, each about ${opts.target} seconds (between ${Math.round(opts.target * 0.6)} and ${Math.round(opts.target * 1.5)}).${topic ? ` They should be about: ${topic}.` : ' Pick the strongest self-contained moments.'}`,
     json: true,
     signal,
   });
@@ -439,7 +507,7 @@ export async function findClips(
     out.push({ start, end, title: c.title, why: c.why, score: 0 });
     if (out.length >= opts.count) break;
   }
-  return { clips: out.sort((a, b) => a.start - b.start), via: 'model' };
+  return { clips: out.sort((a, b) => a.start - b.start), via: 'model', note: said.note };
 }
 
 const HOOKS_SYSTEM = `You suggest opening hooks for a short video, taken from its own transcript.
@@ -457,9 +525,10 @@ export async function suggestHooks(provider: AIProvider, view: EditView, index: 
   const ctx = buildContext(view, index, 0);
   if (ctx.transcript.length === 0) throw new AIError('Hook suggestions need a transcript. Transcribe first.', 'bad-output');
   if (provider.info.id === 'builtin') return { clips: loudestSentences(view, index), via: 'measured' };
+  const said = transcriptText(ctx, promptBudget(provider));
   const reply = await provider.generateText({
     system: HOOKS_SYSTEM,
-    user: `Transcript (timeline seconds):\n${JSON.stringify(ctx.transcript).slice(0, 90000)}`,
+    user: said.text,
     json: true,
     signal,
   });
@@ -474,5 +543,5 @@ export async function suggestHooks(provider: AIProvider, view: EditView, index: 
   const clips = parsed.data.hooks
     .map((h) => ({ start: Math.max(0, Math.min(h.start, dur)), end: Math.max(0, Math.min(h.end, dur)), title: h.text, why: h.why, score: 0 }))
     .filter((h) => h.end - h.start >= 0.5 && h.end - h.start <= 20);
-  return { clips, via: 'model' };
+  return { clips, via: 'model', note: said.note };
 }

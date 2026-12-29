@@ -6,11 +6,10 @@
 // Editing code works on an `EditView` — the active sequence plus the
 // project's assets — so commands never need to know about sequences.
 
-import type { ProjectDoc, ProjectIndex, AssetIndex, MediaAsset, Clip, EditView, Sequence, FitMode } from './types';
-import { nearestAspect, shapeDiffers } from './types';
+import type { ProjectDoc, ProjectIndex, AssetIndex, MediaAsset, EditView, Sequence } from './types';
 import type { Command, EditPlan } from './commands/schema';
 import { applyCommand, previewPlan, CommandError } from './commands/execute';
-import { activeSequence, fromView, newSequence, toView } from './project';
+import { activeSequence, fromView, insertClip, musicItem, newSequence, toView } from './project';
 import { clampProjectOverlays } from './timeline';
 import { uid } from './id';
 import { buildShort, type RepurposeOptions } from './repurpose';
@@ -74,6 +73,10 @@ export class EditorStore {
   }
   get history(): HistoryEntry[] {
     return this.past.map((s) => s.entry);
+  }
+  /** The step Redo would bring back. */
+  get nextRedo(): HistoryEntry | undefined {
+    return this.future[this.future.length - 1]?.entry;
   }
   get redoLabel() {
     return this.future[this.future.length - 1]?.entry.label;
@@ -152,11 +155,11 @@ export class EditorStore {
     this.commit(fn(this._project), label, source, notes);
   }
 
-  addAsset(asset: MediaAsset, addToTimeline = true) {
+  addAsset(asset: MediaAsset, addToTimeline = true, source: HistoryEntry['source'] = 'you') {
     this.mutate(`Import ${asset.name}`, (d) => {
       const withAsset = { ...d, assets: { ...d.assets, [asset.id]: asset } };
       return addToTimeline ? appendToTimeline(withAsset, asset) : withAsset;
-    });
+    }, source);
   }
 
   /** Adds another copy of an imported asset to the end of the timeline (Media bin "Add"). */
@@ -197,7 +200,7 @@ export class EditorStore {
     );
   }
 
-  duplicateSequence(id = this._project.activeSequenceId) {
+  duplicateSequence(id = this._project.activeSequenceId, source: HistoryEntry['source'] = 'you') {
     const s = this._project.sequences.find((x) => x.id === id);
     if (!s) return;
     const copy: Sequence = {
@@ -208,25 +211,25 @@ export class EditorStore {
       sourceSequenceId: s.id,
     };
     copy.clips = copy.clips.map((c) => ({ ...c, id: uid() }));
-    this.createSequence(copy, `Duplicate “${s.name}”`);
+    this.createSequence(copy, `Duplicate “${s.name}”`, true, source);
   }
 
-  renameSequence(id: string, name: string) {
+  renameSequence(id: string, name: string, source: HistoryEntry['source'] = 'you') {
     const n = name.trim().slice(0, 80);
     if (!n) return;
-    this.commit({ ...this._project, sequences: this._project.sequences.map((s) => (s.id === id ? { ...s, name: n } : s)) }, `Rename sequence`, 'you', []);
+    this.commit({ ...this._project, sequences: this._project.sequences.map((s) => (s.id === id ? { ...s, name: n } : s)) }, `Rename sequence`, source, []);
   }
 
-  deleteSequence(id: string) {
+  deleteSequence(id: string, source: HistoryEntry['source'] = 'you') {
     if (this._project.sequences.length <= 1) throw new CommandError('A project needs at least one sequence.');
     const rest = this._project.sequences.filter((s) => s.id !== id);
     const active = this._project.activeSequenceId === id ? rest[0].id : this._project.activeSequenceId;
     const name = this._project.sequences.find((s) => s.id === id)?.name ?? '';
-    this.commit({ ...this._project, sequences: rest, activeSequenceId: active }, `Delete sequence “${name}”`, 'you', []);
+    this.commit({ ...this._project, sequences: rest, activeSequenceId: active }, `Delete sequence “${name}”`, source, []);
   }
 
   /** A new sequence holding only these timeline ranges of the active one. */
-  sequenceFromRanges(name: string, ranges: { start: number; end: number }[], activate = true) {
+  sequenceFromRanges(name: string, ranges: { start: number; end: number }[], activate = true, source: HistoryEntry['source'] = 'you') {
     const view = this._view;
     const r = applyCommand(view, { type: 'keep_ranges', ranges }, { index: this._index, newId: uid });
     const seq: Sequence = {
@@ -235,7 +238,7 @@ export class EditorStore {
       captions: { ...view.captions },
       sourceSequenceId: view.id,
     };
-    this.createSequence(seq, `New sequence “${name}”`, activate);
+    this.createSequence(seq, `New sequence “${name}”`, activate, source);
     return seq;
   }
 
@@ -291,17 +294,8 @@ export class EditorStore {
   }
 }
 
-/**
- * Appends an asset to the timeline: audio goes on the audio track; pictures
- * become a clip. The first picture on an empty timeline sets the canvas shape
- * (a vertical phone clip makes a 9:16 edit). Later clips of another shape are
- * letterboxed rather than cropped; reframe or switch them to fill when wanted.
- */
+/** Appends an asset to the timeline: audio goes on the music track; pictures become a clip. */
 function appendToTimeline(d: EditView, asset: MediaAsset): EditView {
-  if (asset.kind === 'audio')
-    return { ...d, audio: [...d.audio, { id: uid(), assetId: asset.id, start: 0, in: 0, out: asset.duration, gainDb: -6, fadeIn: 0.5, fadeOut: 1, duck: true }] };
-  const aspect = d.clips.length === 0 ? (nearestAspect(asset.width, asset.height) ?? d.aspect) : d.aspect;
-  const fit: FitMode = shapeDiffers(asset.width, asset.height, aspect) ? 'fit' : 'fill';
-  const clip: Clip = { id: uid(), assetId: asset.id, in: 0, out: asset.duration, gainDb: 0, focusX: 0.5, focusY: 0.5, fit };
-  return { ...d, aspect, clips: [...d.clips, clip] };
+  if (asset.kind === 'audio') return { ...d, audio: [...d.audio, musicItem(asset, uid())] };
+  return insertClip(d, asset, uid());
 }
