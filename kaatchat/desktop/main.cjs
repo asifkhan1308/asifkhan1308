@@ -35,9 +35,10 @@ protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
-}
+// A second copy only brings the first one forward. quit() alone does not stop
+// the start-up below, which would take over the first copy's Claude connection.
+const firstCopy = app.requestSingleInstanceLock();
+if (!firstCopy) app.quit();
 app.on('second-instance', () => {
   const [win] = BrowserWindow.getAllWindows();
   if (win) {
@@ -264,7 +265,10 @@ async function stopConnect() {
   connectServer = null;
   await s?.stop();
 }
-async function startConnect() {
+/** One start at a time: starting up and turning it on in Settings can overlap. */
+let starting = Promise.resolve();
+const startConnect = () => (starting = starting.then(startConnectNow, startConnectNow));
+async function startConnectNow() {
   await stopConnect();
   connectError = '';
   const c = connect.readConfig(connectFile());
@@ -571,6 +575,7 @@ function buildMenu() {
 }
 
 app.whenReady().then(() => {
+  if (!firstCopy) return;
   // Deny every permission request (camera, microphone, geolocation, …).
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   session.defaultSession.setPermissionCheckHandler(() => false);

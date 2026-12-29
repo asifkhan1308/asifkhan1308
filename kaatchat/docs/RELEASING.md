@@ -10,8 +10,8 @@ can do, are listed here.
 | --- | --- |
 | Web | lint, typecheck, unit tests, build, browser tests with real media (exports checked by ffmpeg), and **real Whisper**: real speech (espeak-ng) is transcribed by the downloaded model |
 | Desktop | security-policy tests, and the Electron app launched and driven (import, H.264 + AAC export, local AI through the main process, update check) |
-| Windows installer | the NSIS installer is built on Windows, **installed silently**, the installed `Kaatchat.exe` is launched and tested (packaged, per-user data folder, DPAPI key storage, H.264 + AAC export with Windows' own codecs, update check), then **uninstalled** and checked gone |
-| macOS app | Apple Silicon and Intel `.dmg` built; each app's architecture and code signature checked; the Apple Silicon app copied into Applications, launched and tested (packaged, per-user data folder, Keychain key storage, H.264 + AAC export, update check) |
+| Windows installer | the NSIS installer is built on Windows, **installed silently**, the installed `Kaatchat.exe` is launched and tested (packaged, per-user data folder, DPAPI key storage, H.264 + AAC export with Windows' own codecs, update check, Claude connection), then **uninstalled** and checked gone |
+| macOS app | Apple Silicon and Intel `.dmg` built; each app's architecture and code signature checked; the Apple Silicon app copied into Applications, launched and tested (packaged, per-user data folder, Keychain key storage, H.264 + AAC export, update check, Claude connection) |
 | Live AI providers | real requests to OpenAI / Gemini / Claude — only for the providers whose key secrets exist (see below) |
 
 ## Publish a new version
@@ -27,9 +27,8 @@ can do, are listed here.
 4. Put the new `windowsUrl`, `sha256` and `size` in `site/release.json` and
    `public/release.json` and merge. This turns on the website download **and**
    the in-app update: installed copies read this file to find new versions.
-   For the macOS card, add a `mac` object with the `.dmg` links from
-   `SHA256SUMS-mac.txt`:
-   `"mac": { "version": "…", "signed": false, "arm64": { "url": "…", "sha256": "…", "size": … }, "x64": { … } }`.
+   Do the same for the macOS fields (`macOSArm64Url`, `macOSArm64Sha256`,
+   `macOSArm64Size` and the `macOSX64…` three) from `SHA256SUMS-mac.txt`.
    On macOS the updater tells people about the new version and opens the
    release page; the Windows build installs it itself.
 

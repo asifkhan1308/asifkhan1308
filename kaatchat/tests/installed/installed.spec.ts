@@ -8,8 +8,9 @@
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { ensureFixtures, ffmpeg, FIXTURES, probe } from '../e2e/fixtures';
+import { replyText, startBridge } from '../mcp';
 
 const exe = process.env.KAATCHAT_EXE ?? '';
 const VERSION = (JSON.parse(readFileSync(join(process.cwd(), 'desktop', 'package.json'), 'utf8')) as { version: string }).version;
@@ -109,4 +110,40 @@ test('the update check answers from the installed app', async () => {
     // A packaged Windows build installs updates itself; macOS opens the release page.
     if (r.status === 'available') expect(r.canInstall).toBe(process.platform === 'win32');
   } else expect(r.error).toMatch(/rate-limiting|answered|fetch failed/);
+});
+
+test('Claude connects to the installed app, edits a project and exports it', async () => {
+  const dir = test.info().outputDir;
+  await app.evaluate(({ app: a }, d) => a.setPath('videos', d), dir);
+  const set = (on: boolean, frames: boolean) => page.evaluate(([o, f]) => window.kaatchat!.connect!.set(o, f), [on, frames]);
+  const status = await set(true, true);
+  expect(status).toMatchObject({ enabled: true, running: true, error: '' });
+  // The installed program itself runs the bridge, from inside its own package.
+  const claude = startBridge(status.setup.desktopJson);
+  try {
+    expect((await claude.ask('initialize', { protocolVersion: '2025-06-18' })).error).toBeUndefined();
+    await claude.tool('create_project', { name: 'Made by Claude' });
+    const { imported, problems } = await claude.tool('import_media', { paths: [join(FIXTURES, 'talk.mp4')] });
+    expect(problems ?? []).toEqual([]);
+    expect(imported).toHaveLength(1);
+    await claude.tool('edit', { summary: 'Shorten', commands: [{ type: 'remove_ranges', ranges: [{ start: 6, end: 9 }] }, { type: 'add_text', text: 'Hello from Claude', start: 1, duration: 2 }] });
+    await claude.tool('get_project');
+    const seen = await claude.ask('tools/call', { name: 'view_frames', arguments: { times: [2] } });
+    expect(seen.result?.content?.some((c) => c.type === 'image'), replyText(seen)).toBe(true);
+    const { jobId } = await claude.tool('export_video', { size: 'project', format: 'mp4' });
+    let job: { state: string; file?: string; error?: string } = { state: 'queued' };
+    for (let i = 0; i < 6 && /queued|running/.test(job.state); i++) job = (await claude.tool('check_job', { jobIds: [jobId], waitSeconds: 20 })).jobs[0];
+    expect(job.error).toBeUndefined();
+    expect(job.state).toBe('done');
+    expect(dirname(job.file!)).toBe(join(dir, 'Kaatchat'));
+    const info = probe(job.file!);
+    expect(info.video).toMatch(/^h264/);
+    expect(info.duration).toBeGreaterThan(6.5);
+    expect(info.duration).toBeLessThan(7.5);
+    await set(false, false);
+    expect(replyText(await claude.ask('tools/call', { name: 'get_project', arguments: {} }))).toMatch(/turned off in Kaatchat/);
+  } finally {
+    claude.stop();
+    await set(false, false);
+  }
 });
