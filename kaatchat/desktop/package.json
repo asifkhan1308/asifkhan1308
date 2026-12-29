@@ -15,8 +15,16 @@
     "test": "node --test test/*.test.cjs"
   },
   "devDependencies": {
-    "electron": "^44.4.5",
-    "electron-builder": "^26.15.3"
+    "electron": "^44.13.3",
+    "electron-builder": "^26.18.1"
+  },
+  "overrides": {
+    "tar": "^8.2.3",
+    "minimatch@9": "^11.0.30",
+    "minimatch@10": "^11.0.30",
+    "app-builder-lib": {
+      "semver@7": "^7.8.6"
+    }
   },
   "build": {
     "appId": "com.asifkhan.kaatchat",
