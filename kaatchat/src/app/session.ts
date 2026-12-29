@@ -8,6 +8,7 @@ import { autosave, getFont, getIndex, getMedia, putIndex, putMedia, registerFont
 import { parseSubtitles } from '../engine/transcript';
 import type { MediaAsset, ProjectDoc, ProjectIndex } from '../engine/types';
 import { getPrefs } from './prefs';
+import type { AskTurn } from '../ai/types';
 
 export class EditorSession {
   readonly store: EditorStore;
@@ -17,6 +18,8 @@ export class EditorSession {
   private unsub: () => void;
   savedAt: number | null = null;
   dirty = false;
+  /** What was asked of the AI while this project is open, so a follow-up ("a bit shorter") makes sense. Never saved. */
+  asks: (AskTurn & { entryId?: string })[] = [];
 
   private constructor(doc: ProjectDoc, index: ProjectIndex) {
     this.store = new EditorStore(doc, index);
@@ -89,14 +92,14 @@ export class EditorSession {
 
   // ---------------------------------------------------------------- import
 
-  async importFiles(files: File[], addToTimeline = true): Promise<{ imported: MediaAsset[]; errors: string[]; jobIds: string[] }> {
+  async importFiles(files: File[], addToTimeline = true, source: 'you' | 'ai' = 'you'): Promise<{ imported: MediaAsset[]; errors: string[]; jobIds: string[] }> {
     const imported: MediaAsset[] = [];
     const errors: string[] = [];
     const jobIds: string[] = [];
     for (const f of files) {
       try {
         const asset = await importFile(f);
-        this.store.addAsset(asset, addToTimeline);
+        this.store.addAsset(asset, addToTimeline, source);
         imported.push(asset);
         if (asset.storage === 'session')
           errors.push(`“${asset.name}” is larger than ${Math.round(MAX_STORED_BYTES / 1024 / 1024)} MB, so it was not copied into browser storage. It works now; after a reload you will be asked to relink it.`);

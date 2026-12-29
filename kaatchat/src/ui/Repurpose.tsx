@@ -57,11 +57,11 @@ export function Repurpose({ session, onSeek, onPlay }: { session: EditorSession;
             : r.via === 'keyword'
               ? 'Keyword match on the transcript, ranked by measured energy (on this device)'
               : 'Ranked by measured loudness and sentence boundaries (on this device) — not a judgement of what is interesting';
-        setFound({ clips: r.clips, via });
+        setFound({ clips: r.clips, via: r.note ? `${via}. ${r.note}` : via });
         setPicked(new Set(r.clips.map((_, i) => i)));
       } else {
         const r = await suggestHooks(getActiveProvider(), store.doc, store.index, ac.signal);
-        setHooks({ clips: r.clips, via: r.via === 'model' ? `Suggested by ${provider.name}. You choose.` : 'Loudest complete sentences (measured). You choose.' });
+        setHooks({ clips: r.clips, via: r.via === 'model' ? `Suggested by ${provider.name}. You choose.${r.note ? ` ${r.note}` : ''}` : 'Loudest complete sentences (measured). You choose.' });
       }
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') setError('Cancelled.');

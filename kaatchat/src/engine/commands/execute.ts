@@ -2,7 +2,7 @@
 // No side effects, so a plan can be dry-run for "Preview changes" and then
 // applied for real inside one undo step.
 
-import type { Clip, EditView, ProjectIndex, TimeRange } from '../types';
+import type { AudioClip, Clip, EditView, MediaAsset, Overlay, ProjectIndex, TimeRange } from '../types';
 import { ASPECTS } from '../types';
 import type { Command, EditPlan } from './schema';
 import {
@@ -24,7 +24,8 @@ import { snapCutsToBeats, timelineBeats } from '../beats';
 import { LOOKS } from '../motion';
 import { applyBrand } from '../brand';
 import { audioOffset } from '../multicam';
-import { textOverlay } from '../overlays';
+import { placeAt, textOverlay } from '../overlays';
+import { insertClip, musicItem } from '../project';
 import { detectSilences, rangeFocus, rangeLevelDb, rangeMeanDb, SILENCE_PRESETS, SILENT_DB } from '../dsp';
 
 export class CommandError extends Error {}
@@ -47,6 +48,50 @@ function requireClip(doc: EditView, clipId: string): Clip {
   const c = doc.clips.find((x) => x.id === clipId);
   if (!c) throw new CommandError(`No clip with id "${clipId}".`);
   return c;
+}
+
+function requireAsset(doc: EditView, assetId: string): MediaAsset {
+  const a = doc.assets[assetId];
+  if (!a) throw new CommandError(`No media with id "${assetId}".`);
+  return a;
+}
+
+function requireMusic(doc: EditView, musicId: string): AudioClip {
+  const a = doc.audio.find((x) => x.id === musicId);
+  if (!a) throw new CommandError(`No music with id "${musicId}".`);
+  return a;
+}
+
+function requireLayer(doc: EditView, layerId: string): Overlay {
+  const o = doc.overlays.find((x) => x.id === layerId);
+  if (!o) throw new CommandError(`No title or graphic with id "${layerId}".`);
+  return o;
+}
+
+/** The part of a file to use. Throws when it lies outside the file or is empty. */
+function sourceRange(asset: MediaAsset, from: number, to: number) {
+  const out = Math.min(to, asset.duration);
+  if (out - from < 0.05) throw new CommandError(`“${asset.name}” is ${asset.duration.toFixed(1)}s long, so ${from.toFixed(1)}s to ${to.toFixed(1)}s holds nothing to use.`);
+  return { in: from, out };
+}
+
+type MusicChange = Partial<Pick<AudioClip, 'start' | 'in' | 'out' | 'gainDb' | 'fadeIn' | 'fadeOut' | 'duck'>>;
+
+/** One music item with its changes checked against the file and the edit. */
+function changedMusic(doc: EditView, item: AudioClip, c: MusicChange): AudioClip {
+  const asset = requireAsset(doc, item.assetId);
+  const start = c.start ?? item.start;
+  const total = sequenceDuration(doc.clips);
+  if (total > 0 && start >= total) throw new CommandError(`The edit is ${total.toFixed(1)}s long, so music starting at ${start.toFixed(1)}s would not be heard.`);
+  return {
+    ...item,
+    start,
+    ...sourceRange(asset, c.in ?? item.in, c.out ?? item.out),
+    gainDb: c.gainDb ?? item.gainDb,
+    fadeIn: c.fadeIn ?? item.fadeIn,
+    fadeOut: c.fadeOut ?? item.fadeOut,
+    duck: c.duck ?? item.duck,
+  };
 }
 
 function withClips(doc: EditView, clips: Clip[]): EditView {
@@ -335,6 +380,55 @@ function execute(doc: EditView, cmd: Command, ctx: ExecContext): ExecResult {
         return next;
       };
       return { doc: withClips(doc, doc.clips.map((c) => (target(c) ? apply(c) : c))), notes };
+    }
+    case 'add_clip': {
+      const asset = requireAsset(doc, cmd.assetId);
+      if (asset.kind === 'audio') throw new CommandError(`“${asset.name}” is a sound file. Use add_music for it.`);
+      // A still has no footage of its own: any length is fine.
+      const range = asset.kind === 'image' ? { in: 0, out: (cmd.out ?? asset.duration) - (cmd.in ?? 0) } : sourceRange(asset, cmd.in ?? 0, cmd.out ?? asset.duration);
+      if (range.out - range.in < 0.05) throw new CommandError('A clip must end after it starts.');
+      const at = Math.min(cmd.toIndex ?? doc.clips.length, doc.clips.length);
+      return { doc: insertClip(doc, asset, newId(), range, at), notes: [`Added ${(range.out - range.in).toFixed(1)}s of “${asset.name}” as clip ${at + 1}`] };
+    }
+    case 'edit_layer': {
+      const o = requireLayer(doc, cmd.layerId);
+      const words = cmd.text !== undefined || cmd.size !== undefined || cmd.color !== undefined;
+      if (words && o.kind !== 'text') throw new CommandError(`“${o.name}” is not a title, so it has no text, size or colour to change.`);
+      const total = sequenceDuration(doc.clips);
+      if (cmd.start !== undefined && cmd.start >= total) throw new CommandError(`The edit is ${total.toFixed(1)}s long, so nothing can start at ${cmd.start.toFixed(1)}s.`);
+      const next: Overlay = {
+        ...o,
+        ...(cmd.text !== undefined ? { text: cmd.text, name: cmd.text.split('\n')[0].slice(0, 32) || o.name } : {}),
+        ...(cmd.size !== undefined ? { size: cmd.size } : {}),
+        ...(cmd.color !== undefined ? { color: cmd.color } : {}),
+        ...(cmd.position !== undefined ? placeAt(cmd.position) : {}),
+        ...(cmd.animation !== undefined ? { animIn: cmd.animation, animOut: cmd.animation === 'kinetic' || cmd.animation === 'typewriter' ? ('fade' as const) : cmd.animation } : {}),
+        start: cmd.start ?? o.start,
+        duration: cmd.duration ?? o.duration,
+      };
+      const [placed] = clampOverlays([next], total);
+      const notes = [`Changed “${placed.name}”`];
+      if (cmd.duration !== undefined && placed.duration < cmd.duration - 0.001) notes.push(`Shortened to ${placed.duration.toFixed(1)}s, where the edit ends`);
+      return { doc: { ...doc, overlays: doc.overlays.map((x) => (x.id === o.id ? placed : x)) }, notes };
+    }
+    case 'delete_layer': {
+      const o = requireLayer(doc, cmd.layerId);
+      return { doc: { ...doc, overlays: doc.overlays.filter((x) => x.id !== o.id) }, notes: [`Removed “${o.name}”`] };
+    }
+    case 'add_music': {
+      const asset = requireAsset(doc, cmd.assetId);
+      if (asset.kind !== 'audio') throw new CommandError(`“${asset.name}” is not a sound file, so it cannot go on the music track.`);
+      const item = changedMusic(doc, musicItem(asset, newId()), cmd);
+      return { doc: { ...doc, audio: [...doc.audio, item] }, notes: [`Added “${asset.name}” at ${item.start.toFixed(1)}s (${item.gainDb} dB)`] };
+    }
+    case 'edit_music': {
+      const a = requireMusic(doc, cmd.musicId);
+      const next = changedMusic(doc, a, cmd);
+      return { doc: { ...doc, audio: doc.audio.map((x) => (x.id === a.id ? next : x)) }, notes: [`Changed “${doc.assets[a.assetId]?.name ?? 'music'}” (${next.gainDb} dB, from ${next.start.toFixed(1)}s)`] };
+    }
+    case 'delete_music': {
+      const a = requireMusic(doc, cmd.musicId);
+      return { doc: { ...doc, audio: doc.audio.filter((x) => x.id !== a.id) }, notes: [`Removed “${doc.assets[a.assetId]?.name ?? 'music'}” from the music track`] };
     }
     case 'rename_project':
       return { doc: { ...doc, projectName: cmd.name }, notes: [`Renamed to "${cmd.name}"`] };

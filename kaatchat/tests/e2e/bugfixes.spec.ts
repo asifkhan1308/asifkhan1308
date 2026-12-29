@@ -179,6 +179,9 @@ test('noise reduction: steady hiss is removed from the export, the voice is kept
     src.buffer = buf;
     src.connect(node).connect(off.destination);
     src.start();
+    // Offline rendering can finish before the settings message is delivered, so
+    // hold it just after the start; only the later part is measured.
+    void off.suspend(0.1).then(() => setTimeout(() => void off.resume(), 300));
     const out = await off.startRendering();
     const rms = (a: Float32Array) => {
       let e = 0;
@@ -259,6 +262,9 @@ test('voice isolation: traffic-like noise that comes and goes is removed from th
     src.buffer = buf;
     src.connect(node).connect(off.destination);
     src.start();
+    // Offline rendering can finish before the settings message is delivered, so
+    // hold it just after the start; only the later part is measured.
+    void off.suspend(0.1).then(() => setTimeout(() => void off.resume(), 300));
     const out = await off.startRendering();
     const rms = (a: Float32Array) => {
       let e = 0;

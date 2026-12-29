@@ -35,11 +35,12 @@ IMPORT ─▶ MEASURE ─▶ ASK ─▶ PLAN (JSON) ─▶ VALIDATE ─▶ PREVI
 - `types.ts` defines the `AIProvider` interface and capabilities, including generation capabilities that no adapter claims yet.
 - `providers.ts` contains the adapters: OpenAI (fetch), Gemini (fetch), Claude (official Anthropic SDK, with a custom `fetch`), Local (Ollama's own API, or the OpenAI-compatible API used by LM Studio, llama.cpp, Jan, vLLM and KoboldCpp; `detectLocalServers` probes their default ports), and Built-in rules.
 - `transport.ts` provides one fetch per provider that adds the key at the last moment: in the page for the web build, or in the Electron main process for desktop.
-- `planner.ts` handles context building (metadata only), the planning prompt, JSON extraction, validation and one repair round, the rules planner, and footage search.
+- `planner.ts` handles context building (metadata only: clips, titles, music, the media bin and the transcript), earlier requests from the same sitting, the planning prompt, JSON extraction, validation and one repair round, the rules planner, and footage search.
 
 ## Desktop (`desktop/`)
 
 - `main.cjs` serves `dist/` from a privileged `kaatchat://app` origin, holds the keychain, runs the provider proxy, and applies navigation and permission lockdown.
 - `policy.cjs` contains the pure checks (path confinement, provider host allowlist, header sanitising) and is unit-tested.
 - `preload.cjs` is a sandboxed, typed bridge.
+- `connect.cjs` and `connect-bridge.cjs` are the Claude connection. Claude starts the bridge (this app's executable in Node mode) as an MCP server over stdio; the bridge answers the handshake and tool list, and passes each call over a private socket to the running app, which hands it to the page. The tools themselves are in `src/connect/tools.ts`. See `SECURITY.md`.
 - The NSIS installer is built by electron-builder in CI.

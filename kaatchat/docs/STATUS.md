@@ -12,9 +12,12 @@ One repository holds both the software and the website: the editor in `kaatchat/
 - **AI:** built-in offline commands; Gemini, OpenAI, Claude and local AI with your own key; a one-minute key setup ("Give Ask a real AI brain").
 - **Studio (motion graphics, `#/studio` in the editor):** keyframes, timeline, review links with timestamped comments, Hindi/Hinglish, cloud projects (Supabase with row-level security).
 - **Desktop:** Electron app for Windows and macOS; installers on GitHub Releases (2.0.0-alpha.5) with SHA-256 checksums; the website links them.
+- **Connect Claude (desktop app, from the next release):** Settings → Connect Claude gives a one-line setup for Claude Code and a config for the Claude desktop app. Claude then has fifteen tools: list, open, create and read projects; read the transcript in parts; edit; undo and redo its own steps; sequences; import media and subtitles; transcribe; see still frames (separate permission); export; and check background work. Tested with the real app and the real bridge, and `claude mcp list` reports it connected on Linux. Not yet tried on Windows or macOS, in the Claude desktop app, or with a full Claude conversation. (`desktop/connect.cjs`, `desktop/connect-bridge.cjs`, `src/connect/`, `src/ui/ConnectClaude.tsx`)
 - **Website:** responsive, self-contained, no external requests; downloads read from `release.json`.
 
 ### Partial
+- **Clip speed** (slow motion, speed-up) does not exist in the editor, so neither the person nor Claude can change it.
+- **The Ask box cannot see the picture.** It works from text; only a connected Claude can be allowed still frames.
 - **iOS export:** editing works in Safari; exporting depends on WebCodecs in the iOS version.
 - **Overlapping clips of the same video** share one decoder (wrong frame when they play at the same moment).
 
@@ -23,6 +26,12 @@ One repository holds both the software and the website: the editor in `kaatchat/
 - **An edit made just before a reload was lost**, and a normal reload asked to "recover" work. The last save is now also written synchronously as the page leaves and finished on the next visit; the recovery question is kept for real crashes. Projects too large for the browser's localStorage still rely on the normal save. (`saveOnLeave` in `src/engine/persist.ts`)
 - **Steps that did nothing were reported as done.** Ranges outside the edit and unknown clips are refused, amounts are the real ones, and a plan that changes nothing cannot be applied.
 - **Claude replies:** a plan is found even when the text around it has braces; cut-off, overloaded and other failures are explained in plain words.
+
+### Added on 29 December 2026 for editing with Claude
+- **Missing commands:** Ask and Claude can now add clips from the media bin, change and remove titles, and add, change and remove music (`src/engine/commands/`).
+- **Ask remembers the sitting:** earlier requests and what became of them go along with a new one, so "a bit shorter" works. Kept in memory only.
+- **Ask is told about** titles, music, captions and everything in the media bin, not only the clips.
+- **Long recordings:** a cloud AI now gets about three hours of transcript instead of about 48 minutes. When a transcript still does not fit, the plan says how far the AI read. (`transcriptText` in `src/ai/planner.ts`)
 
 ### Broken (found and fixed in this round)
 - **"Add a title…" with a capital letter did nothing** in the built-in engine, and "a kinetic/lower third title" was not understood. Fixed, with tests.

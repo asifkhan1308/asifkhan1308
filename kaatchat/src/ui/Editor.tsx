@@ -10,6 +10,7 @@ import { Brand, Dialog, Icon, dismissToast, fmtTime, toast } from './bits';
 import { activeJobCount } from '../engine/jobs';
 import { t, tFiles } from '../i18n';
 import { pendingImport } from './pending';
+import { setOpenEditor } from '../connect/open';
 import { Timeline } from './Timeline';
 import { MediaPanel } from './MediaPanel';
 import { WorkspaceSwitch } from './Workspace';
@@ -97,6 +98,14 @@ export function Editor({ projectId, feedback }: { projectId: string; feedback?: 
     // The feedback code is read once, when the project opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
+
+  // Lets the Claude connection tell what is on screen.
+  const waiting = loaded.state === 'recover' ? 'Kaatchat is asking the person whether to restore unsaved changes. They need to answer that first.' : loaded.state === 'error' ? loaded.message : null;
+  useEffect(() => {
+    if (!waiting) return;
+    setOpenEditor({ projectId, waiting });
+    return () => setOpenEditor(null);
+  }, [projectId, waiting]);
 
   if (loaded.state === 'loading')
     return (
@@ -197,6 +206,10 @@ function EditorView({ session, feedback, onFeedbackSeen }: { session: EditorSess
 
   const attachCanvas = useCallback((c: HTMLCanvasElement | null) => player.attach(c), [player]);
   useEffect(() => () => player.dispose(), [player]);
+  useEffect(() => {
+    setOpenEditor({ projectId: store.project.id, session, time: () => player.time });
+    return () => setOpenEditor(null);
+  }, [session, store, player]);
   useEffect(() => player.subscribe(() => {
     setTime(player.time);
     setPlaying(player.playing);

@@ -30,7 +30,7 @@
     "appId": "com.asifkhan.kaatchat",
     "productName": "Kaatchat",
     "copyright": "© Asif Khan · MPL-2.0",
-    "files": ["main.cjs", "preload.cjs", "policy.cjs", "build/icon.png", "dist/**/*", "package.json"],
+    "files": ["main.cjs", "preload.cjs", "policy.cjs", "connect.cjs", "connect-bridge.cjs", "build/icon.png", "dist/**/*", "package.json"],
     "directories": { "output": "release", "buildResources": "build" },
     "win": {
       "target": [{ "target": "nsis", "arch": ["x64"] }],

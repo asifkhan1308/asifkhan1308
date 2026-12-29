@@ -30,12 +30,13 @@
   - **Find:** timestamped moments you can keep, cut, or turn into a new sequence.
   - **Repurpose:** N clips → N finished sequences, plus hook suggestions.
   - **Brand, Clip, History:** the Brand Kit, the inspector, and edit history.
-- **Magic Edit commands:** remove silence, smart cuts, match levels, reframe, highlights, sync to beat, fades, ducking, looks, transitions, punch-ins, titles, brand. Twenty-six typed commands in all.
+- **Magic Edit commands:** remove silence, smart cuts, match levels, reframe, highlights, sync to beat, fades, ducking, looks, transitions, punch-ins, titles, brand. Clips, titles and music can be added, changed and removed the same way. Thirty-four typed commands in all.
 - **Music:** a music track with a beat grid, ducking under speech, fades, and mute/solo for each track.
 - **Motion:** text, shape and logo layers with keyframes, easing, masks and animation presets. Transitions: dissolve, fade, slide, zoom, blur and whip. Effects and one-click looks.
 - **Podcast / talking head:** a one-command clean-up (pauses, fillers, levels, punch-ins, captions). A clip can switch to another camera, lined up by cross-correlating the audio.
 - **Brand Kit:** logo, colours, an uploaded font, caption style, lower third, watermark, intro/outro. Apply it to one sequence or all of them.
 - **AI providers:** Built-in rules (offline); Local AI on your own computer (Ollama, LM Studio, llama.cpp, Jan, vLLM, KoboldCpp or any OpenAI-compatible server, found automatically, with no key or account); OpenAI, Google Gemini and Anthropic Claude with your own key.
+- **Connect Claude (desktop app):** turn it on in Settings and Claude Code or the Claude desktop app can work in the open editor: open projects, read the timeline and transcript, import, edit, look at frames (if you allow it) and export. Every edit shows live and is one undo. Off by default, no network port.
 - **Noise reduction:** Off / Light / Medium / Strong per clip (Inspector) or "remove the background noise" in Ask. Two kinds: **Steady** removes hiss, hum, fans and room tone from a measured noise profile; **Changing (AI)** is voice isolation with RNNoise, a neural network running on this device, for traffic, keyboards, wind, crowds and background music. You hear it in the preview and export uses the same processing.
 - **Languages:** English, Hindi and Hinglish on the main screens (Settings → Interface).
 - **Updates (desktop):** Settings → Updates and Help → Check for updates. The new installer is checked against its published SHA-256 before it runs.

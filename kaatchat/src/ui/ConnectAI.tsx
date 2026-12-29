@@ -111,7 +111,7 @@ export function ConnectAI({ onDone, compact = false }: { onDone?: () => void; co
       <h3 id="cai-h"><Icon name="spark" /> Give Ask a real AI brain</h3>
       {!compact && (
         <p className="muted small">
-          Without a key, Ask only knows a fixed list of commands. With one, it understands anything you type, in English, Hindi or Hinglish. Your videos never leave this device — only your request and timings are sent.
+          Without a key, Ask only knows a fixed list of commands. With one, it understands anything you type, in English, Hindi or Hinglish. Your videos never leave this device — only your requests, timings, titles, file names and transcript text are sent.
         </p>
       )}
       <div className="row connect-ai-pick" role="radiogroup" aria-label="AI provider">

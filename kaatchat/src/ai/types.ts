@@ -102,10 +102,28 @@ export interface FootageContext {
     sourceOut: number;
     media: string;
     levelDb: number | null;
+    /** Only what differs from a plain clip. */
+    gainDb?: number;
+    zoom?: number;
+    transitionIn?: string;
+    noiseReduction?: number;
   }[];
+  /** Titles and graphics, in TIMELINE time. */
+  layers: { id: string; kind: string; text?: string; name: string; start: number; end: number; role?: string }[];
+  music: { id: string; assetId: string; media: string; start: number; end: number; gainDb: number; duck: boolean }[];
+  /** Everything imported, on the timeline or not. */
+  mediaBin: { assetId: string; name: string; kind: string; duration: number; width?: number; height?: number; onTimeline: boolean; missing?: true }[];
+  captions: { enabled: boolean; style: string };
   /** Transcript sentences mapped to TIMELINE time. */
   transcript: { start: number; end: number; text: string }[];
   playhead: number;
+}
+
+/** One earlier request in the same sitting, and what came of it. */
+export interface AskTurn {
+  request: string;
+  summary: string;
+  outcome: 'applied' | 'not applied' | 'undone';
 }
 
 export interface PlanResult {
