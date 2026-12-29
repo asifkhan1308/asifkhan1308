@@ -88,10 +88,7 @@ export async function decodeFeedback(code: string): Promise<Feedback> {
   return { projectId: f.projectId, projectName: typeof f.projectName === 'string' ? f.projectName : '', comments };
 }
 
-/** Absolute link for a hash route on this same app. */
-export function appLink(hash: string): string {
-  return `${location.origin}${location.pathname}${location.search}#${hash}`;
-}
+export { appLink } from '../../../platform/links';
 
 /** True when the project uses imported media that a link can't carry. */
 export const usesMedia = (p: Project) => p.layers.some((l) => l.type === 'media' || l.type === 'image');

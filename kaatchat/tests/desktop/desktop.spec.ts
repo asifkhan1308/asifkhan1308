@@ -173,6 +173,60 @@ test('updates: Settings shows the version, and the check reads the published rel
   }
 });
 
+test('HyperFrames and Motion workspaces work in the desktop app', async () => {
+  await page.evaluate(() => (location.hash = '#/'));
+  await page.getByRole('button', { name: 'New project' }).click();
+  const workspace = (name: string) => page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name });
+  await workspace('Motion').click();
+  await expect(page).toHaveURL(/#\/p\/[A-Za-z0-9_-]+\/motion$/);
+  await expect(page.locator('canvas').first()).toBeVisible();
+
+  await workspace('HyperFrames').click();
+  await page.getByLabel('Describe an animation').fill('"Launch Day" letter by letter in yellow on navy, 2 seconds');
+  await page.getByRole('button', { name: 'Animate', exact: true }).click();
+  await expect(page.getByTestId('hfw-time')).toContainText('/ 0:02.00');
+  await page.getByRole('button', { name: 'Add to video' }).click();
+  await expect(page.getByText('HyperFrames clip added to the timeline.')).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('.asset')).toHaveCount(1);
+});
+
+// eslint-disable-next-line no-empty-pattern -- Playwright hooks need a fixtures object first.
+test('review links from the desktop app open on the web, and the reply comes back by pasting', async ({}, info) => {
+  await page.evaluate(() => (location.hash = '#/'));
+  await page.locator('input[type=file]').first().setInputFiles(join(FIXTURES, 'talk.mp4'));
+  await expect(page.locator('.asset').first().getByText('Loudness')).toBeVisible({ timeout: 60_000 });
+  const projectId = /#\/p\/([A-Za-z0-9_-]+)/.exec(page.url())![1];
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share for review' });
+  await expect(dialog.getByLabel('Review link')).toHaveValue(/^https:\/\/kaatchat\.vercel\.app\/editor\/#\/review\/k1\./);
+  await app.evaluate(({ clipboard }) => clipboard.writeText('old'));
+  await dialog.getByRole('button', { name: 'Copy link' }).click();
+  await expect(dialog.getByRole('button', { name: 'Copied' })).toBeVisible();
+  const link = await app.evaluate(({ clipboard }) => clipboard.readText());
+  expect(link).toBe(await dialog.getByLabel('Review link').inputValue());
+  await page.screenshot({ path: info.outputPath('share.png') });
+
+  // The reviewer's page, as the web editor would show it.
+  await page.evaluate((h) => (location.hash = h), link.slice(link.indexOf('#')));
+  await page.getByPlaceholder(/name/i).first().fill('Priya');
+  await page.getByRole('textbox', { name: /comment/i }).first().fill('Shorter intro please');
+  await page.getByRole('button', { name: /add comment|^comment|pin/i }).first().click();
+  await page.getByRole('button', { name: /send|finish/i }).first().click();
+  const reply = page.locator('textarea[readonly]').first();
+  await expect(reply).toHaveValue(new RegExp(`^https://kaatchat\\.vercel\\.app/editor/#/p/${projectId}/feedback/`));
+  const back = await reply.inputValue();
+
+  await page.evaluate((id) => (location.hash = `#/p/${id}`), projectId);
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  const paste = dialog.getByLabel(/Got comments back/);
+  await paste.fill('https://example.com/#/settings');
+  await dialog.getByRole('button', { name: 'Open comments' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('not a Kaatchat review link');
+  await paste.fill(back);
+  await dialog.getByRole('button', { name: 'Open comments' }).click();
+  await expect(page.getByRole('dialog', { name: 'Feedback from Priya' })).toContainText('Shorter intro please');
+});
+
 test.describe('Claude connection', () => {
   let bridge: ReturnType<typeof startBridge>;
   const ask: typeof bridge.ask = (m, p) => bridge.ask(m, p);

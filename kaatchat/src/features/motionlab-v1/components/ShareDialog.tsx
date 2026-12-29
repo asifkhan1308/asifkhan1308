@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { t, useLang } from '../../../i18n';
 import { useV1 } from '../store';
+import { PasteReviewLink } from '../../../ui/PasteReviewLink';
 import { appLink, encodeProject, LONG_LINK, usesMedia } from '../engine/share';
 
 /* V1.5 "Share for review": a link that opens a read-only player where the
@@ -68,6 +69,7 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
               their place; for footage-heavy edits, export an MP4 and share that alongside.
             </div>
           )}
+          <PasteReviewLink onOpen={onClose} />
         </div>
         <div className="modal-footer">
           <button className="btn-secondary" onClick={onClose}>{t('studio.close')}</button>

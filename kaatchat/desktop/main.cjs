@@ -576,9 +576,11 @@ function buildMenu() {
 
 app.whenReady().then(() => {
   if (!firstCopy) return;
-  // Deny every permission request (camera, microphone, geolocation, …).
-  session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-  session.defaultSession.setPermissionCheckHandler(() => false);
+  // Deny every permission request (camera, microphone, geolocation, reading the
+  // clipboard, …) except writing plain content to the clipboard, for Copy buttons.
+  const allowed = (perm) => perm === 'clipboard-sanitized-write';
+  session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(allowed(perm)));
+  session.defaultSession.setPermissionCheckHandler((_wc, perm) => allowed(perm));
 
   protocol.handle(APP_SCHEME, (request) => {
     const url = new URL(request.url);

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { t, useLang } from '../../../i18n';
 import { say } from '../say';
+import { isDesktop } from '../../../platform/desktop';
+import { WEB_EDITOR } from '../../../platform/links';
 import { useShallow } from 'zustand/react/shallow';
 import { useV1 } from '../store';
 import { useCloud } from '../cloud/useCloud';
@@ -99,6 +101,14 @@ function SignIn({ kind }: { kind: string | null }) {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const busy = useCloud((s) => s.busy);
+  // Sign-in links and Google come back to a web address, which cannot reach the desktop app.
+  if (isDesktop && kind !== 'memory')
+    return (
+      <section className="v1-cloud-section">
+        <p className="v1-cloud-note">{say('Cloud projects work in the web editor for now; signing in is not available in the desktop app yet. Everything else here works without an account.', 'क्लाउड प्रोजेक्ट अभी वेब एडिटर में चलते हैं; डेस्कटॉप ऐप में साइन इन अभी उपलब्ध नहीं है। बाकी सब कुछ बिना खाते के चलता है।', 'Cloud projects abhi web editor mein chalte hain; desktop app mein sign in abhi available nahi hai. Baaki sab bina account ke chalta hai.')}</p>
+        <a className="btn-primary" href={`${WEB_EDITOR}#/studio`} target="_blank" rel="noreferrer">{say('Open the web editor', 'वेब एडिटर खोलें', 'Web editor kholo')}</a>
+      </section>
+    );
   return (
     <form className="v1-cloud-section" onSubmit={async (e) => {
       e.preventDefault();
