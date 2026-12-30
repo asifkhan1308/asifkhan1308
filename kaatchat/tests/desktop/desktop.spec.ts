@@ -4,12 +4,13 @@
 
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { ensureFixtures, ffmpeg, FIXTURES, probe } from '../e2e/fixtures';
+import { replyText as text, startBridge } from '../mcp';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const desktopDir = join(here, '..', '..', 'desktop');
@@ -172,16 +173,64 @@ test('updates: Settings shows the version, and the check reads the published rel
   }
 });
 
+test('HyperFrames and Motion workspaces work in the desktop app', async () => {
+  await page.evaluate(() => (location.hash = '#/'));
+  await page.getByRole('button', { name: 'New project' }).click();
+  const workspace = (name: string) => page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name });
+  await workspace('Motion').click();
+  await expect(page).toHaveURL(/#\/p\/[A-Za-z0-9_-]+\/motion$/);
+  await expect(page.locator('canvas').first()).toBeVisible();
+
+  await workspace('HyperFrames').click();
+  await page.getByLabel('Describe an animation').fill('"Launch Day" letter by letter in yellow on navy, 2 seconds');
+  await page.getByRole('button', { name: 'Animate', exact: true }).click();
+  await expect(page.getByTestId('hfw-time')).toContainText('/ 0:02.00');
+  await page.getByRole('button', { name: 'Add to video' }).click();
+  await expect(page.getByText('HyperFrames clip added to the timeline.')).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('.asset')).toHaveCount(1);
+});
+
+// eslint-disable-next-line no-empty-pattern -- Playwright hooks need a fixtures object first.
+test('review links from the desktop app open on the web, and the reply comes back by pasting', async ({}, info) => {
+  await page.evaluate(() => (location.hash = '#/'));
+  await page.locator('input[type=file]').first().setInputFiles(join(FIXTURES, 'talk.mp4'));
+  await expect(page.locator('.asset').first().getByText('Loudness')).toBeVisible({ timeout: 60_000 });
+  const projectId = /#\/p\/([A-Za-z0-9_-]+)/.exec(page.url())![1];
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share for review' });
+  await expect(dialog.getByLabel('Review link')).toHaveValue(/^https:\/\/kaatchat\.vercel\.app\/editor\/#\/review\/k1\./);
+  await app.evaluate(({ clipboard }) => clipboard.writeText('old'));
+  await dialog.getByRole('button', { name: 'Copy link' }).click();
+  await expect(dialog.getByRole('button', { name: 'Copied' })).toBeVisible();
+  const link = await app.evaluate(({ clipboard }) => clipboard.readText());
+  expect(link).toBe(await dialog.getByLabel('Review link').inputValue());
+  await page.screenshot({ path: info.outputPath('share.png') });
+
+  // The reviewer's page, as the web editor would show it.
+  await page.evaluate((h) => (location.hash = h), link.slice(link.indexOf('#')));
+  await page.getByPlaceholder(/name/i).first().fill('Priya');
+  await page.getByRole('textbox', { name: /comment/i }).first().fill('Shorter intro please');
+  await page.getByRole('button', { name: /add comment|^comment|pin/i }).first().click();
+  await page.getByRole('button', { name: /send|finish/i }).first().click();
+  const reply = page.locator('textarea[readonly]').first();
+  await expect(reply).toHaveValue(new RegExp(`^https://kaatchat\\.vercel\\.app/editor/#/p/${projectId}/feedback/`));
+  const back = await reply.inputValue();
+
+  await page.evaluate((id) => (location.hash = `#/p/${id}`), projectId);
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  const paste = dialog.getByLabel(/Got comments back/);
+  await paste.fill('https://example.com/#/settings');
+  await dialog.getByRole('button', { name: 'Open comments' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('not a Kaatchat review link');
+  await paste.fill(back);
+  await dialog.getByRole('button', { name: 'Open comments' }).click();
+  await expect(page.getByRole('dialog', { name: 'Feedback from Priya' })).toContainText('Shorter intro please');
+});
+
 test.describe('Claude connection', () => {
-  type Reply = { result?: { isError?: boolean; tools?: { name: string }[]; content?: { type: string; text?: string; data?: string; mimeType?: string }[] }; error?: { message: string } };
-  let ask: (method: string, params?: unknown) => Promise<Reply>;
-  let stop = () => {};
-  const text = (r: Reply) => r.result?.content?.[0]?.text ?? '';
-  const tool = async (name: string, args: Record<string, unknown> = {}) => {
-    const r = await ask('tools/call', { name, arguments: args });
-    expect(r.result?.isError, text(r)).toBeFalsy();
-    return JSON.parse(text(r));
-  };
+  let bridge: ReturnType<typeof startBridge>;
+  const ask: typeof bridge.ask = (m, p) => bridge.ask(m, p);
+  const tool: typeof bridge.tool = (n, a) => bridge.tool(n, a);
   const settings = () => page.getByRole('region', { name: 'Connect Claude' });
   const box = (name: string) => settings().getByRole('checkbox', { name });
   let dir: string;
@@ -190,7 +239,7 @@ test.describe('Claude connection', () => {
     dir = mkdtempSync(join(tmpdir(), 'kc-connect-'));
   });
   test.afterAll(async () => {
-    stop();
+    bridge?.stop();
     // Leave this profile as it was found: off.
     await page.evaluate(() => window.kaatchat!.connect!.set(false, false));
     rmSync(dir, { recursive: true, force: true });
@@ -205,28 +254,10 @@ test.describe('Claude connection', () => {
     const s = await page.evaluate(() => window.kaatchat!.connect!.status());
     expect(s).toMatchObject({ enabled: true, running: true, frames: false, error: '' });
     // Start the bridge exactly as the setup text for Claude's desktop app says.
-    const { command, args, env } = (JSON.parse(s.setup.desktopJson) as { mcpServers: { kaatchat: { command: string; args: string[]; env: Record<string, string> } } }).mcpServers.kaatchat;
-    const token = (JSON.parse(readFileSync(args[1], 'utf8')) as { token: string }).token;
+    bridge = startBridge(s.setup.desktopJson);
+    const token = (JSON.parse(readFileSync(bridge.args[1], 'utf8')) as { token: string }).token;
     expect(token).toHaveLength(64);
     expect(JSON.stringify(s)).not.toContain(token);
-    const p = spawn(command, args, { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'inherit'] });
-    p.stdout.setEncoding('utf8');
-    stop = () => p.kill();
-    const waiting = new Map<number, (r: Reply) => void>();
-    let buf = '';
-    p.stdout.on('data', (d: string) => {
-      buf += d;
-      for (let nl; (nl = buf.indexOf('\n')) >= 0; buf = buf.slice(nl + 1)) {
-        const m = JSON.parse(buf.slice(0, nl)) as Reply & { id: number };
-        waiting.get(m.id)?.(m);
-      }
-    });
-    let n = 0;
-    ask = (method, params) =>
-      new Promise((r) => {
-        waiting.set(++n, r);
-        p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: n, method, params }) + '\n');
-      });
     expect((await ask('initialize', { protocolVersion: '2025-06-18' })).error).toBeUndefined();
     const names = (await ask('tools/list')).result!.tools!.map((t) => t.name);
     expect(names).toEqual(expect.arrayContaining(['get_project', 'edit', 'export_video']));
@@ -286,6 +317,17 @@ test.describe('Claude connection', () => {
     expect(text(r)).toMatch(/not a video.*full path/s);
     const err = await page.evaluate((p) => window.kaatchat!.connect!.open('made-up', p).then(() => 'opened', (e: Error) => e.message), join(FIXTURES, 'talk.mp4'));
     expect(err).toMatch(/not part of the request/);
+  });
+
+  test('opening Kaatchat a second time does not cut Claude off', async () => {
+    const socket = (JSON.parse(readFileSync(bridge.args[1], 'utf8')) as { address: string }).address;
+    const before = process.platform === 'win32' ? 0 : statSync(socket).ino;
+    for (let i = 0; i < 5; i++) {
+      const second = spawn(electronPath, [desktopDir, ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])], { stdio: 'ignore' });
+      await new Promise((r) => second.on('exit', r));
+      expect((await tool('list_projects')).projects.length).toBeGreaterThan(0);
+    }
+    if (process.platform !== 'win32') expect(statSync(socket).ino).toBe(before);
   });
 
   test('still answers after the page reloads', async () => {

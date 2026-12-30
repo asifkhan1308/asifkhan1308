@@ -10,7 +10,7 @@ These findings come from the shipped v0.1 installer's `main.js` and `preload.js`
 | `sandbox: false` | Preload had full Node access, a larger blast radius | `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, `webSecurity: true` |
 | No `will-navigate` guard | The window could be navigated to a remote page that inherits the preload bridge | Navigation outside `kaatchat://app/` is blocked; http(s) links open in the system browser. E2E-tested |
 | IPC handlers did not check the sender | Any frame could call them | Every handler checks `senderFrame.url` is the app origin |
-| No permission handler | Camera, microphone and other prompts were possible | All permission requests and checks are denied |
+| No permission handler | Camera, microphone and other prompts were possible | All permission requests and checks are denied, except writing to the clipboard for Copy buttons |
 | DevTools in the production menu | Not a direct risk, but unnecessary | Only when not packaged |
 | Installer `.bat` told users to click "Run anyway" | Trains users to bypass SmartScreen | Releases state plainly that a build is unsigned and publish a SHA-256. Signing is used automatically when credentials exist |
 

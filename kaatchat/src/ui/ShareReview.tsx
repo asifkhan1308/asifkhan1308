@@ -3,6 +3,7 @@ import type { EditorSession } from '../app/session';
 import { appLink, buildPackage, encodeReview, LONG_LINK, nextVersion, recordShare, shareHistory } from '../engine/review';
 import { Dialog, Icon, fmtTime } from './bits';
 import { t } from '../i18n';
+import { PasteReviewLink } from './PasteReviewLink';
 import type { PreviewNote } from './PreviewNotes';
 
 /* "Share for review": a link that opens a read-only page with the edit's
@@ -79,6 +80,7 @@ export function ShareDialog({ session, onClose }: { session: EditorSession; onCl
         {link && ` · ${(link.length / 1000).toFixed(1)} K characters`}
       </p>
       {link.length > LONG_LINK && <p className="note warn">{t('share.long')}</p>}
+      <PasteReviewLink onOpen={onClose} />
     </Dialog>
   );
 }

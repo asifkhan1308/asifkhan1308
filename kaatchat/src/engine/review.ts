@@ -309,7 +309,4 @@ export function recordShare(projectId: string, rec: ShareRecord) {
   }
 }
 
-/** Absolute link for a hash route on this same app. */
-export function appLink(hash: string): string {
-  return `${location.origin}${location.pathname}${location.search}#${hash}`;
-}
+export { appLink } from '../platform/links';
